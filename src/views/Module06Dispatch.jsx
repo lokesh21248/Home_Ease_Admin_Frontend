@@ -567,18 +567,19 @@ export const Module06Dispatch = ({
               </select>
             </div>
 
-            {/* Category Filter */}
+            {/* Service Filter */}
             <div>
               <select
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer"
               >
-                <option value="ALL">All Categories</option>
-                <option value="Cleaning">Cleaning</option>
-                <option value="Electrician">Electrician Services</option>
-                <option value="AC Service">AC Service & Repair</option>
-                <option value="Massage">Massage</option>
+                <option value="ALL">All Services</option>
+                {categories.map((svc, idx) => (
+                  <option key={svc.serviceId || svc.id || idx} value={svc.name}>
+                    {svc.name}
+                  </option>
+                ))}
               </select>
             </div>
 

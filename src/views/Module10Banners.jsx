@@ -51,7 +51,7 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
   const [editingBanner, setEditingBanner] = useState(null);
   const [title, setTitle] = useState('');
   const [targetType, setTargetType] = useState('SERVICE'); // SERVICE | COUPON
-  const [targetId, setTargetId] = useState(categories[0]?.serviceId || categories[0]?.id || '11111111-1111-1111-1111-111111111111');
+  const [targetId, setTargetId] = useState(categories[0]?.serviceId || categories[0]?.id || '');
   const [offerText, setOfferText] = useState('');
   const [imageDescription, setImageDescription] = useState('');
   const [image, setImage] = useState('');
@@ -124,7 +124,7 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
     setEditingBanner(null);
     setTitle('');
     setTargetType('SERVICE');
-    setTargetId(categories[0]?.serviceId || categories[0]?.id || '11111111-1111-1111-1111-111111111111');
+    setTargetId(categories[0]?.serviceId || categories[0]?.id || '');
     setOfferText('');
     setImageDescription('');
     setImage('');
@@ -135,7 +135,7 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
     setEditingBanner(ban);
     setTitle(ban.title || '');
     setTargetType(ban.targetType || 'SERVICE');
-    setTargetId(ban.targetId || (categories[0]?.serviceId || categories[0]?.id || '11111111-1111-1111-1111-111111111111'));
+    setTargetId(ban.targetId || (categories[0]?.serviceId || categories[0]?.id || ''));
     setOfferText(ban.offerText || '');
     setImageDescription(ban.imageDescription || '');
     setImage(ban.imageUrl || '');
@@ -164,6 +164,12 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
     e.preventDefault();
     if (!title.trim()) return;
 
+    const resolvedTargetId = (targetId || categories[0]?.serviceId || categories[0]?.id || '').trim();
+    if (targetType === 'SERVICE' && !resolvedTargetId) {
+      setAlertMsg({ type: 'error', text: 'Create or load at least one bookable service before saving a service banner.' });
+      return;
+    }
+
     setIsSubmitting(true);
     setAlertMsg(null);
 
@@ -171,7 +177,7 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
       title: title.trim(),
       imageUrl: image.trim() || null,
       targetType: targetType || 'SERVICE',
-      targetId: targetId || (categories[0]?.serviceId || '11111111-1111-1111-1111-111111111111'),
+      targetId: resolvedTargetId,
       offerText: offerText.trim() || null,
       imageDescription: imageDescription.trim() || null,
       isActive: editingBanner ? (editingBanner.isActive !== undefined ? editingBanner.isActive : true) : true,
@@ -233,7 +239,7 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
         <div>
           <h2 className="text-2xl font-black text-white tracking-tight">Banners & Marketing Campaigns</h2>
           <p className="text-slate-300 text-xs mt-1 max-w-2xl">
-            Configure featured promo slots, manage targeted category landing pages, and publish promotional campaign assets.
+            Configure featured promo slots, manage targeted service landing pages, and publish promotional campaign assets.
           </p>
         </div>
         <button
@@ -490,14 +496,14 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
                     }}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:border-purple-600 focus:bg-white cursor-pointer"
                   >
-                    <option value="SERVICE">SERVICE (Category Vertical)</option>
+                    <option value="SERVICE">SERVICE (Bookable Service)</option>
                     <option value="COUPON">COUPON (Discount Code)</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    {targetType === 'COUPON' ? 'Coupon Code *' : 'Target Category *'}
+                    {targetType === 'COUPON' ? 'Coupon Code *' : 'Target Service *'}
                   </label>
                   {targetType === 'COUPON' ? (
                     <input 
@@ -520,7 +526,7 @@ export const Module10Banners = ({ banners = [], setBanners, categories = [], onR
                         </option>
                       ))}
                       {categories.length === 0 && (
-                        <option value="11111111-1111-1111-1111-111111111111">General Service Vertical</option>
+                        <option value="">No active services loaded</option>
                       )}
                     </select>
                   )}

@@ -417,7 +417,7 @@ export default function App() {
             />
           )}
 
-          {(activeModule === 'categories' || activeModule === 'services' || activeModule === 'sub-services' || activeModule === 'explore-services') && (
+          {activeModule === 'services' && (
             <Module07Services
               services={categories}
               onRefresh={syncAllLiveData}

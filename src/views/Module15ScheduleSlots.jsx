@@ -512,7 +512,7 @@ export const Module15ScheduleSlots = ({
             </button>
           </div>
 
-          {/* Service Category Selector */}
+          {/* Bookable Service Selector */}
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-400">Service:</span>
             <select
@@ -522,7 +522,7 @@ export const Module15ScheduleSlots = ({
             >
               <option value="">All Services (Global Default)</option>
               {categories.map((cat) => (
-                <option key={cat.categoryId || cat.id} value={cat.categoryId || cat.id}>
+                <option key={cat.serviceId || cat.id} value={cat.serviceId || cat.id}>
                   {cat.name}
                 </option>
               ))}

@@ -390,16 +390,16 @@ export const Module02Bookings = ({
             />
           </div>
 
-          {/* Service Category */}
+          {/* Service Filter */}
           <div>
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer"
             >
-              <option value="ALL">All Service Verticals</option>
+              <option value="ALL">All Services</option>
               {categories.map((c, idx) => (
-                <option key={idx} value={c.name}>{c.name}</option>
+                <option key={c.serviceId || c.id || idx} value={c.name}>{c.name}</option>
               ))}
             </select>
           </div>

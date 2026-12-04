@@ -50,7 +50,7 @@ export const Sidebar = ({
   const isModuleActive = (item) => {
     if (activeModule === item.id) return true;
     if (item.id === 'overview' && (activeModule === 'dashboard' || !activeModule)) return true;
-    if (item.id === 'services' && (activeModule === 'services' || activeModule === 'categories' || activeModule === 'sub-services' || activeModule === 'explore-services')) return true;
+    if (item.id === 'services' && activeModule === 'services') return true;
     if (item.id === 'payments' && activeModule === 'financials') return true;
     if (item.id === 'coupons' && activeModule === 'promotions') return true;
     if (item.id === 'analytics' && activeModule === 'reports') return true;
@@ -126,7 +126,7 @@ export const Sidebar = ({
                     onClick={() => {
                       if (isCollapsed && !isMobileOpen) setIsCollapsed(false);
                       setIsServicesExpanded(!isServicesExpanded);
-                      if (!active) handleNavClick('categories');
+                      if (!active) handleNavClick('services');
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition cursor-pointer ${
                       active

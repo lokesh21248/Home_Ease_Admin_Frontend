@@ -586,7 +586,7 @@ export const ModuleAnalytics = ({
           {/* Left: Category Demand Share Donut (5 Cols) */}
           <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-4">
             <div>
-              <h3 className="font-black text-slate-900 text-base">Service Category Market Share</h3>
+              <h3 className="font-black text-slate-900 text-base">Bookable Service Market Share</h3>
               <p className="text-xs text-slate-400 mt-0.5">Catalog order volume distribution across Hyderabad</p>
             </div>
 
