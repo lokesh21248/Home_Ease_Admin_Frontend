@@ -1,30 +1,30 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { 
-  MapPin, Radio, Clock, UserCheck, AlertTriangle, Navigation, 
-  ArrowRight, Phone, RefreshCw, Zap, ShieldAlert, CheckCircle, ChevronRight, 
-  Layers, FileText, CheckCircle2, XCircle, Search, Filter, User, Calendar, 
+import {
+  MapPin, Radio, Clock, UserCheck, AlertTriangle, Navigation,
+  ArrowRight, Phone, RefreshCw, Zap, ShieldAlert, CheckCircle, ChevronRight,
+  Layers, FileText, CheckCircle2, XCircle, Search, Filter, User, Calendar,
   IndianRupee, ExternalLink, ShieldCheck, ArrowUpRight, Compass, Eye, X
 } from 'lucide-react';
 import { StatusBadge } from '../components/StatusBadge';
-import { 
-  getLiveMap, getDispatchLogs, getFailedDispatchBookings, 
-  forceReassignBooking, blockWorker, unblockWorker 
+import {
+  getLiveMap, getDispatchLogs, getFailedDispatchBookings,
+  forceReassignBooking, blockWorker, unblockWorker
 } from '../api/adminApi';
 
-const GOOGLE_MAPS_KEY = 
-  import.meta.env.VITE_GOOGLE_MAPS_API_KEY || 
+const GOOGLE_MAPS_KEY =
+  import.meta.env.VITE_GOOGLE_MAPS_API_KEY ||
   'AIzaSyDvrUuGOEjxUK1JNTRixav6-Ts1jT75Z9s';
 
 // Center of Hyderabad IT & Residential Corridor
 const HYDERABAD_CENTER = { lat: 17.4485, lng: 78.3748 };
 
-export const Module06Dispatch = ({ 
-  liveMapData: initialLiveMapData, 
-  bookings = [], 
-  workers = [], 
-  customers = [], 
-  categories = [], 
-  onRefresh, 
+export const Module06Dispatch = ({
+  liveMapData: initialLiveMapData,
+  bookings = [],
+  workers = [],
+  customers = [],
+  categories = [],
+  onRefresh,
   isRefreshing,
   onNavigateModule
 }) => {
@@ -94,9 +94,10 @@ export const Module06Dispatch = ({
 
   // WebSocket / STOMP Connection to Live Location Stream
   useEffect(() => {
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsHost = window.location.hostname === 'localhost' ? '3.108.55.219' : window.location.host;
-    const wsUrl = `${wsProtocol}//${wsHost}/ws`;
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const wsUrl = isLocal
+      ? 'wss://3-108-55-219.sslip.io/ws'
+      : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
 
     try {
       const socket = new WebSocket(wsUrl);
@@ -127,7 +128,7 @@ export const Module06Dispatch = ({
 
     return () => {
       if (wsRef.current) {
-        try { wsRef.current.close(); } catch {}
+        try { wsRef.current.close(); } catch { }
       }
     };
   }, []);
@@ -233,15 +234,15 @@ export const Module06Dispatch = ({
   // Filtered Workers
   const filteredWorkers = useMemo(() => {
     return activeWorkers.filter(w => {
-      const matchesSearch = !searchQuery || 
+      const matchesSearch = !searchQuery ||
         (w.fullName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         (w.phoneNumber || '').includes(searchQuery);
 
-      const matchesStatus = 
+      const matchesStatus =
         filterWorkerStatus === 'ALL' ? true :
-        filterWorkerStatus === 'ONLINE' ? w.isOnline :
-        filterWorkerStatus === 'AVAILABLE' ? (w.isOnline && !w.currentBookingId) :
-        filterWorkerStatus === 'BUSY' ? Boolean(w.currentBookingId) : true;
+          filterWorkerStatus === 'ONLINE' ? w.isOnline :
+            filterWorkerStatus === 'AVAILABLE' ? (w.isOnline && !w.currentBookingId) :
+              filterWorkerStatus === 'BUSY' ? Boolean(w.currentBookingId) : true;
 
       return matchesSearch && matchesStatus;
     });
@@ -255,21 +256,21 @@ export const Module06Dispatch = ({
         (b.serviceName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         (b.bookingId || '').includes(searchQuery);
 
-      const matchesCategory = 
+      const matchesCategory =
         filterCategory === 'ALL' ? true :
-        (b.serviceName || '').toLowerCase().includes(filterCategory.toLowerCase());
+          (b.serviceName || '').toLowerCase().includes(filterCategory.toLowerCase());
 
       const status = (b.bookingStatus || b.status || '').toUpperCase();
-      const matchesStatus = 
+      const matchesStatus =
         filterBookingStatus === 'ALL' ? true :
-        filterBookingStatus === 'UNASSIGNED' ? ['SEARCHING', 'REQUESTED', 'WORKER_NOT_FOUND'].includes(status) :
-        filterBookingStatus === 'ASSIGNED' ? ['ASSIGNED', 'ACCEPTED', 'ARRIVING'].includes(status) :
-        filterBookingStatus === 'IN_PROGRESS' ? ['IN_PROGRESS', 'STARTED'].includes(status) : true;
+          filterBookingStatus === 'UNASSIGNED' ? ['SEARCHING', 'REQUESTED', 'WORKER_NOT_FOUND'].includes(status) :
+            filterBookingStatus === 'ASSIGNED' ? ['ASSIGNED', 'ACCEPTED', 'ARRIVING'].includes(status) :
+              filterBookingStatus === 'IN_PROGRESS' ? ['IN_PROGRESS', 'STARTED'].includes(status) : true;
 
       const type = (b.bookingType || b.type || '').toUpperCase();
-      const matchesType = 
+      const matchesType =
         filterBookingType === 'ALL' ? true :
-        filterBookingType === type;
+          filterBookingType === type;
 
       return matchesSearch && matchesCategory && matchesStatus && matchesType;
     });
@@ -424,7 +425,7 @@ export const Module06Dispatch = ({
 
   return (
     <div className="space-y-6">
-      
+
       {/* Top Banner & Telemetry Controller */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
@@ -446,17 +447,15 @@ export const Module06Dispatch = ({
           <div className="flex bg-slate-100 p-1 rounded-xl">
             <button
               onClick={() => setActiveTab('map')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                activeTab === 'map' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${activeTab === 'map' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               Live GPS Map
             </button>
             <button
               onClick={() => setActiveTab('diagnostics')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'diagnostics' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${activeTab === 'diagnostics' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Kafka Diagnostics</span>
@@ -541,7 +540,7 @@ export const Module06Dispatch = ({
       {activeTab === 'map' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-            
+
             {/* Search */}
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -630,11 +629,10 @@ export const Module06Dispatch = ({
 
       {/* Feedback Toast */}
       {feedback && (
-        <div className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between border ${
-          feedback.type === 'success' 
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            : 'bg-rose-50 border-rose-200 text-rose-800'
-        }`}>
+        <div className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between border ${feedback.type === 'success'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}>
           <span>{feedback.text}</span>
           <button onClick={() => setFeedback(null)}><X className="w-4 h-4" /></button>
         </div>
@@ -643,10 +641,10 @@ export const Module06Dispatch = ({
       {/* Main View Area */}
       {activeTab === 'map' ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
+
           {/* Left Column: Full Google Map Component */}
           <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex flex-col justify-between overflow-hidden relative min-h-[580px]">
-            
+
             {/* Map Legend Floating Pill */}
             <div className="absolute top-6 left-6 z-10 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-3 text-[11px] font-bold">
               <div className="flex items-center gap-1.5">
@@ -664,8 +662,8 @@ export const Module06Dispatch = ({
             </div>
 
             {/* Google Map Container Element */}
-            <div 
-              ref={mapRef} 
+            <div
+              ref={mapRef}
               className="w-full flex-1 rounded-xl min-h-[520px] bg-slate-100 border border-slate-100 overflow-hidden"
             >
               {(!mapLoaded && !mapLoadError) && (
@@ -716,19 +714,17 @@ export const Module06Dispatch = ({
                           setSelectedBooking({ ...fullBooking, ...b });
                           setSelectedWorker(null);
                         }}
-                        className={`p-3.5 rounded-xl border transition cursor-pointer group ${
-                          isAlert 
-                            ? 'bg-rose-50/40 border-rose-200/70 hover:border-rose-400' 
-                            : 'bg-slate-50/60 border-slate-200/80 hover:border-blue-400'
-                        }`}
+                        className={`p-3.5 rounded-xl border transition cursor-pointer group ${isAlert
+                          ? 'bg-rose-50/40 border-rose-200/70 hover:border-rose-400'
+                          : 'bg-slate-50/60 border-slate-200/80 hover:border-blue-400'
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-mono font-bold text-xs text-blue-600">
                             #{b.bookingId.slice(0, 8)}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            isAlert ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isAlert ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                            }`}>
                             {status}
                           </span>
                         </div>
@@ -850,8 +846,8 @@ export const Module06Dispatch = ({
                 </div>
               </div>
             </div>
-            <button 
-              onClick={() => setSelectedWorker(null)} 
+            <button
+              onClick={() => setSelectedWorker(null)}
               className="w-8 h-8 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -860,25 +856,29 @@ export const Module06Dispatch = ({
 
           {/* Drawer Body Content */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
-            
+
             {/* Live GPS Coordinates Card */}
             <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2">
               <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px] block">Live Coordinates</span>
               <div className="flex items-center justify-between">
                 <span className="font-mono font-bold text-slate-800 text-sm">
-                  {selectedWorker.currentLat || '17.52884'}, {selectedWorker.currentLng || '78.504229'}
+                  {selectedWorker.currentLat != null && selectedWorker.currentLng != null
+                    ? `${selectedWorker.currentLat}, ${selectedWorker.currentLng}`
+                    : 'GPS location unavailable'}
                 </span>
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${selectedWorker.currentLat || '17.52884'},${selectedWorker.currentLng || '78.504229'}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-[11px] flex items-center gap-1"
-                >
-                  <ExternalLink className="w-3 h-3" /> Map View
-                </a>
+                {selectedWorker.currentLat != null && selectedWorker.currentLng != null && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${selectedWorker.currentLat},${selectedWorker.currentLng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-[11px] flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3 h-3" /> Map View
+                  </a>
+                )}
               </div>
               <div className="text-[11px] text-slate-400">
-                Last updated: {selectedWorker.lastUpdated ? new Date(selectedWorker.lastUpdated).toLocaleTimeString() : 'Just now'}
+                Last updated: {selectedWorker.lastUpdated ? new Date(selectedWorker.lastUpdated).toLocaleTimeString() : 'Unknown'}
               </div>
             </div>
 
@@ -887,7 +887,7 @@ export const Module06Dispatch = ({
               <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px] block">Contact & Account</span>
               <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200">
                 <span className="text-slate-500">Phone Number</span>
-                <span className="font-mono font-bold text-slate-900">{selectedWorker.phoneNumber || '+91 98765 43210'}</span>
+                <span className="font-mono font-bold text-slate-900">{selectedWorker.phoneNumber || '—'}</span>
               </div>
               <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200">
                 <span className="text-slate-500">Operating Status</span>
@@ -901,11 +901,22 @@ export const Module06Dispatch = ({
             <div className="space-y-2">
               <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px] block">Selected Operating Pincodes</span>
               <div className="flex flex-wrap gap-1.5">
-                {['500081', '500032', '500034', '500084'].map(p => (
-                  <span key={p} className="px-2.5 py-1 rounded-lg bg-slate-100 font-mono font-semibold text-slate-700">
-                    {p}
-                  </span>
-                ))}
+                {(() => {
+                  const pins = Array.isArray(selectedWorker.workingPincodes)
+                    ? selectedWorker.workingPincodes
+                    : typeof selectedWorker.workingPincodes === 'string'
+                      ? selectedWorker.workingPincodes.split(',').map((s) => s.trim()).filter(Boolean)
+                      : [];
+                  return pins.length > 0 ? (
+                    pins.map((p) => (
+                      <span key={p} className="px-2.5 py-1 rounded-lg bg-slate-100 font-mono font-semibold text-slate-700">
+                        {p}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-slate-400 italic">No operating pincodes configured</span>
+                  );
+                })()}
               </div>
             </div>
 
@@ -913,11 +924,23 @@ export const Module06Dispatch = ({
             <div className="space-y-2">
               <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px] block">Service Qualifications</span>
               <div className="flex flex-wrap gap-1.5">
-                {['Electrician Services', 'Wiring Diagnostics', 'Switchboard Repair'].map(s => (
-                  <span key={s} className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-semibold">
-                    {s}
-                  </span>
-                ))}
+                {(() => {
+                  const rawSkills = selectedWorker.services || selectedWorker.skills || selectedWorker.qualifications || [];
+                  const skills = Array.isArray(rawSkills)
+                    ? rawSkills.map((s) => (typeof s === 'string' ? s : s?.name || s?.serviceName || '')).filter(Boolean)
+                    : typeof rawSkills === 'string'
+                      ? rawSkills.split(',').map((s) => s.trim()).filter(Boolean)
+                      : [];
+                  return skills.length > 0 ? (
+                    skills.map((s) => (
+                      <span key={s} className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-semibold">
+                        {s}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-slate-400 italic">No service qualifications listed</span>
+                  );
+                })()}
               </div>
             </div>
 
@@ -976,8 +999,8 @@ export const Module06Dispatch = ({
                 {selectedBooking.serviceName || 'Home Service'}
               </div>
             </div>
-            <button 
-              onClick={() => setSelectedBooking(null)} 
+            <button
+              onClick={() => setSelectedBooking(null)}
               className="w-8 h-8 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -986,7 +1009,7 @@ export const Module06Dispatch = ({
 
           {/* Drawer Body Content */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
-            
+
             {/* Customer Details */}
             <div className="space-y-3">
               <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px] block">Customer Details</span>
@@ -1104,8 +1127,8 @@ export const Module06Dispatch = ({
                   Booking #{reassignBookingModal.bookingId?.slice(0, 8)}
                 </p>
               </div>
-              <button 
-                onClick={() => setReassignBookingModal(null)} 
+              <button
+                onClick={() => setReassignBookingModal(null)}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />

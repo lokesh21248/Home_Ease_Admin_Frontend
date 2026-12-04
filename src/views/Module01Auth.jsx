@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Mail, Lock, Eye, EyeOff, Check, ShieldCheck, Zap, Clock, Cloud, 
-  Truck, MapPin, Bell, ArrowRight, Loader2, Database, AlertCircle, X, CheckCircle2 
+import {
+  Mail, Lock, Eye, EyeOff, Check, ShieldCheck, Zap, Clock, Cloud,
+  Truck, MapPin, Bell, ArrowRight, Loader2, Database, AlertCircle, X, CheckCircle2
 } from 'lucide-react';
 import { adminLogin, setAdminToken } from '../api/adminApi';
 
@@ -18,19 +18,19 @@ export const HomeEaseLogo = ({ theme = 'light', size = 'default' }) => {
       <div className={`relative ${iconSize} flex-shrink-0`}>
         <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-md">
           {/* Cyan Roof Eaves / Slant */}
-          <path 
-            d="M 6 22 L 20 8 L 24 12 L 10 26 Z" 
-            fill="url(#cyanGrad)" 
+          <path
+            d="M 6 22 L 20 8 L 24 12 L 10 26 Z"
+            fill="url(#cyanGrad)"
           />
           {/* Deep Royal Blue Main Roof & Building Structure */}
-          <path 
-            d="M 20 8 L 36 24 L 36 38 L 18 38 L 18 19 Z" 
-            fill="url(#blueGrad)" 
+          <path
+            d="M 20 8 L 36 24 L 36 38 L 18 38 L 18 19 Z"
+            fill="url(#blueGrad)"
           />
           {/* Cyan Foundation Step Block */}
-          <path 
-            d="M 8 34 L 18 34 L 18 38 L 8 38 Z" 
-            fill="#00E5FF" 
+          <path
+            d="M 8 34 L 18 34 L 18 38 L 8 38 Z"
+            fill="#00E5FF"
           />
           {/* 4 Crisp Cyan Window Panes (2x2 Grid) */}
           <rect x="22" y="24" width="4" height="4" rx="0.5" fill="#38BDF8" />
@@ -128,20 +128,6 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
     }
   };
 
-  const handleDemoBypass = () => {
-    const demoToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJ1c2VySWQiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQURNSU4iLCJwaG9uZU51bWJlciI6Iis5MTAwMDAwMDAwMDAiLCJmdWxsTmFtZSI6IlN5c3RlbSBBZG1pbiIsImlhdCI6MTc5MzExMjMzMywiZXhwIjoxNzk1NzA0MzMzfQ.GenEk-h7uRTvKXujlV5ru5KpP2i5pW_bgBKXIemNVMk';
-    setAdminToken(demoToken, false);
-    sessionStorage.setItem('homeease_admin_authenticated', 'true');
-    sessionStorage.setItem('adminAuthenticated', 'true');
-    sessionStorage.setItem('homeease_admin_user', 'admin@homeease.com');
-    sessionStorage.setItem('adminUser', 'admin@homeease.com');
-    sessionStorage.setItem('homeease_admin_user_id', '00000000-0000-0000-0000-000000000001');
-    sessionStorage.setItem('adminUserId', '00000000-0000-0000-0000-000000000001');
-    if (onLoginSuccess) {
-      onLoginSuccess();
-    }
-  };
-
   const handleForgotSubmit = (e) => {
     e.preventDefault();
     if (!forgotEmail) return;
@@ -154,14 +140,14 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
       {/* LEFT PANEL: Hero & Microservices Architecture (Dark Futuristic Navy)      */}
       {/* ========================================================================= */}
       <div className="hidden lg:flex relative w-full lg:w-1/2 bg-gradient-to-br from-[#020713] via-[#051126] to-[#081B3B] p-8 sm:p-12 lg:p-16 flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800/80">
-        
+
         {/* Subtle Background Radial Tech Glow */}
         <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-10 left-10 w-[350px] h-[350px] bg-blue-600/10 rounded-full blur-2xl pointer-events-none" />
 
         {/* Ambient Subtle Grid Pattern Overlay */}
-        <div 
-          className="absolute inset-0 opacity-[0.04] pointer-events-none" 
+        <div
+          className="absolute inset-0 opacity-[0.04] pointer-events-none"
           style={{
             backgroundImage: `radial-gradient(circle at 1px 1px, #38BDF8 1px, transparent 0)`,
             backgroundSize: '24px 24px'
@@ -194,7 +180,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
 
           {/* Connected Architecture Flow Diagram */}
           <div className="relative pt-4 pb-2">
-            
+
             {/* Top Node: Monolith (Core Application) */}
             <div className="flex justify-center">
               <div className="relative px-6 py-3.5 rounded-2xl bg-[#0B1A3B]/85 border border-sky-500/50 shadow-xl shadow-sky-950/50 flex items-center gap-3.5 backdrop-blur-md hover:border-sky-400 transition-all duration-300 group">
@@ -217,7 +203,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
             <div className="relative w-full flex flex-col items-center my-0.5 pointer-events-none">
               {/* Vertical line from Monolith to Junction */}
               <div className="w-[2px] h-6 bg-sky-500/70" />
-              
+
               {/* Glowing Central Junction Dot */}
               <div className="w-2.5 h-2.5 rounded-full bg-cyan-300 ring-4 ring-cyan-500/30 shadow-[0_0_8px_#38BDF8]" />
 
@@ -240,7 +226,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
 
             {/* Bottom 3 Microservices Grid */}
             <div className="grid grid-cols-3 gap-3 sm:gap-4 mt-2">
-              
+
               {/* Node 1: Dispatch */}
               <div className="rounded-2xl bg-[#091D33]/85 border border-teal-500/35 p-3.5 sm:p-4 text-center flex flex-col items-center gap-2 hover:border-teal-400/70 transition-all duration-300 shadow-lg shadow-teal-950/30 group">
                 <div className="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -280,7 +266,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
 
         {/* Bottom Feature Badges Bar */}
         <div className="relative z-10 pt-6 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
-          
+
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-4 h-4 text-sky-400 flex-shrink-0" />
             <span className="text-[11px] font-medium text-slate-300 leading-snug">
@@ -316,9 +302,9 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
       {/* RIGHT PANEL: Operations Portal Sign-In (Clean Crisp White)                */}
       {/* ========================================================================= */}
       <div className="w-full lg:w-1/2 min-h-screen bg-white flex flex-col justify-center items-center p-6 sm:p-12 lg:p-16 relative">
-        
+
         <div className="max-w-[440px] w-full space-y-6">
-          
+
           {/* Logo & Headline */}
           <div className="flex flex-col items-center text-center space-y-2">
             <HomeEaseLogo theme="light" size="large" />
@@ -348,7 +334,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
 
           {/* Login Form */}
           <form onSubmit={handleLoginSubmit} className="space-y-4">
-            
+
             {/* Email Address Field */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -368,7 +354,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
               </div>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input 
+                <input
                   type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -391,7 +377,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
               </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input 
+                <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -413,7 +399,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
             {/* Session Options: Remember Checkbox & Forgot Password */}
             <div className="flex items-center justify-between pt-0.5">
               <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input 
+                <input
                   type="checkbox"
                   checked={rememberSession}
                   onChange={(e) => setRememberSession(e.target.checked)}
@@ -456,17 +442,6 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
                 </>
               )}
             </button>
-
-            {/* Quick Demo Bypass for Development / Testing */}
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={handleDemoBypass}
-                className="text-[11px] font-semibold text-slate-400 hover:text-blue-600 transition underline underline-offset-2"
-              >
-                Continue in Preview / Demo Mode
-              </button>
-            </div>
           </form>
 
           {/* System Status Pill Banner */}
@@ -505,7 +480,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
             <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-800">Reset Portal Password</h3>
-                <button 
+                <button
                   onClick={() => { setShowForgotModal(false); setForgotSent(false); }}
                   className="text-slate-400 hover:text-slate-600 p-1"
                 >
@@ -520,7 +495,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
                   </p>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Admin Email</label>
-                    <input 
+                    <input
                       type="email"
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
@@ -530,14 +505,14 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => setShowForgotModal(false)}
                       className="px-3 py-1.5 text-xs text-slate-500 font-bold hover:text-slate-700"
                     >
                       Cancel
                     </button>
-                    <button 
+                    <button
                       type="submit"
                       className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
                     >
@@ -552,7 +527,7 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
                   <p className="text-[11px] text-slate-500">
                     Instructions sent to <span className="font-semibold text-slate-700">{forgotEmail}</span>. Link expires in 15 minutes.
                   </p>
-                  <button 
+                  <button
                     onClick={() => { setShowForgotModal(false); setForgotSent(false); }}
                     className="mt-2 px-4 py-1.5 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition"
                   >

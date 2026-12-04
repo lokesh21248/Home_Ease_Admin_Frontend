@@ -8,7 +8,6 @@ import {
 import {
   getDashboardStats,
   getServices,
-  getSubServices,
   getWorkers,
   getUsers,
   getBanners,
@@ -29,8 +28,7 @@ import { Module04Workers } from './views/Module04Workers';
 import { Module05Customers } from './views/Module05Customers';
 import { Module06Dispatch } from './views/Module06Dispatch';
 import { Module06DispatchManagement } from './views/Module06DispatchManagement';
-import { Module07Categories } from './views/Module07Categories';
-import { Module08SubServices } from './views/Module08SubServices';
+import { Module07Services } from './views/Module07Services';
 import { Module09Financials } from './views/Module09Financials';
 import { ModuleAnalytics } from './views/ModuleAnalytics';
 import { Module10Banners } from './views/Module10Banners';
@@ -39,7 +37,6 @@ import { Module12Notifications } from './views/Module12Notifications';
 import { Module13Settings } from './views/Module13Settings';
 import { Module14ServiceAreas } from './views/Module14ServiceAreas';
 import { Module15ScheduleSlots } from './views/Module15ScheduleSlots';
-import { Module16ExploreServices } from './views/Module16ExploreServices';
 import { Module17SupportComplaints } from './views/Module17SupportComplaints';
 
 const isAdminAuthenticated = () => {
@@ -142,25 +139,21 @@ export default function App() {
         setServerOnline(false);
       }
 
-      // 2. Services Verticals
+      // 2. Canonical Services Catalog (all sibling modules read categories as services list)
       let currentCategories = categories;
       try {
         const sList = await getServices();
-        if (Array.isArray(sList)) {
-          setCategories(sList);
-          currentCategories = sList;
-        }
+        const normalized = Array.isArray(sList)
+          ? sList
+          : (Array.isArray(sList?.items) ? sList.items : []);
+        setCategories(normalized);
+        currentCategories = normalized;
       } catch (err) {
         console.warn('Services fetch error:', err.message);
       }
 
-      // 3. Sub-Services Catalog
-      try {
-        const subList = await getSubServices(currentCategories);
-        if (Array.isArray(subList)) setSubServices(subList);
-      } catch (err) {
-        console.warn('Sub-services fetch error:', err.message);
-      }
+      // Legacy sub-services kept only as empty fallback for booking display compatibility
+      setSubServices([]);
 
       // 4. Workers & KYC
       try {
@@ -281,8 +274,7 @@ export default function App() {
     else if (q.includes('customer') || q.includes('user')) setActiveModule('customers');
     else if (q.includes('dispatch') || q.includes('map')) setActiveModule('dispatch');
     else if (q.includes('service area') || q.includes('pincode') || q.includes('postal code')) setActiveModule('service-areas');
-    else if (q.includes('category') || q.includes('service')) setActiveModule('categories');
-    else if (q.includes('rate') || q.includes('sub-service')) setActiveModule('sub-services');
+    else if (q.includes('category') || q.includes('service') || q.includes('rate')) setActiveModule('services');
     else if (q.includes('payout') || q.includes('payment') || q.includes('gross') || q.includes('finance')) setActiveModule('payments');
     else if (q.includes('promo') || q.includes('coupon')) setActiveModule('promotions');
     else if (q.includes('banner')) setActiveModule('banners');
@@ -425,36 +417,15 @@ export default function App() {
             />
           )}
 
-          {(activeModule === 'categories' || activeModule === 'services') && (
-            <Module07Categories 
-              categories={categories} 
-              subServices={subServices}
-              setCategories={setCategories}
+          {(activeModule === 'categories' || activeModule === 'services' || activeModule === 'sub-services' || activeModule === 'explore-services') && (
+            <Module07Services
+              services={categories}
               onRefresh={syncAllLiveData}
-              onNavigateModule={setActiveModule}
             />
           )}
 
           {activeModule === 'service-areas' && (
             <Module14ServiceAreas onRefresh={syncAllLiveData} />
-          )}
-
-          {activeModule === 'sub-services' && (
-            <Module08SubServices 
-              subServices={subServices} 
-              setSubServices={setSubServices}
-              categories={categories}
-              onRefresh={syncAllLiveData}
-              onNavigateModule={setActiveModule}
-            />
-          )}
-
-          {activeModule === 'explore-services' && (
-            <Module16ExploreServices 
-              categories={categories}
-              onRefresh={syncAllLiveData}
-              onNavigateModule={setActiveModule}
-            />
           )}
 
           {(activeModule === 'schedule-slots' || activeModule === 'slots') && (

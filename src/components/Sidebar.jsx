@@ -35,17 +35,7 @@ export const Sidebar = ({
     { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
     { id: 'workers', label: 'Workers', icon: Users },
     { id: 'customers', label: 'Customers', icon: User },
-    { 
-      id: 'services', 
-      label: 'Services & Categories', 
-      icon: Wrench,
-      hasSubmenu: true,
-      subItems: [
-        { id: 'categories', label: 'Master Categories' },
-        { id: 'sub-services', label: 'Sub-Services' },
-        { id: 'explore-services', label: 'Explore Services' }
-      ]
-    },
+    { id: 'services', label: 'Manage Services', icon: Wrench },
     { id: 'service-areas', label: 'Service Areas', icon: MapPin },
     { id: 'dispatch', label: 'Dispatch Management', icon: Navigation },
     { id: 'schedule-slots', label: 'Schedule & Slots', icon: Clock },
@@ -60,7 +50,7 @@ export const Sidebar = ({
   const isModuleActive = (item) => {
     if (activeModule === item.id) return true;
     if (item.id === 'overview' && (activeModule === 'dashboard' || !activeModule)) return true;
-    if (item.id === 'services' && (activeModule === 'categories' || activeModule === 'sub-services' || activeModule === 'explore-services')) return true;
+    if (item.id === 'services' && (activeModule === 'services' || activeModule === 'categories' || activeModule === 'sub-services' || activeModule === 'explore-services')) return true;
     if (item.id === 'payments' && activeModule === 'financials') return true;
     if (item.id === 'coupons' && activeModule === 'promotions') return true;
     if (item.id === 'analytics' && activeModule === 'reports') return true;

@@ -1,6 +1,6 @@
 /**
  * HomeEase Admin Panel — Live Backend API Client
- * Base URL: http://3.108.55.219 (AWS Live Cloud Server)
+ * Base URL: https://3-108-55-219.sslip.io (AWS Live Cloud Server)
  */
 
 const rawBaseUrl = import.meta.env?.VITE_API_BASE_URL || '';
@@ -13,7 +13,7 @@ export const API_BASE_URL = (() => {
   if (typeof window !== 'undefined') {
     return '/api/v1/admin';
   }
-  return 'http://3.108.55.219/api/v1/admin';
+  return 'https://3-108-55-219.sslip.io/api/v1/admin';
 })();
 
 export const API_ROOT_URL = API_BASE_URL.replace(/\/admin\/?$/, '');
@@ -77,19 +77,6 @@ export const getAdminUserId = () => {
     } catch {}
   }
 
-  // Fallback for authenticated sessions where user ID wasn't explicitly stored
-  const isAuth =
-    sessionStorage.getItem('homeease_admin_authenticated') === 'true' ||
-    localStorage.getItem('homeease_admin_authenticated') === 'true' ||
-    sessionStorage.getItem('adminAuthenticated') === 'true' ||
-    localStorage.getItem('adminAuthenticated') === 'true';
-
-  if (isAuth) {
-    const fallbackId = '00000000-0000-0000-0000-000000000001';
-    setStorageValue(sessionStorage, STORAGE_KEYS.userId, fallbackId);
-    return fallbackId;
-  }
-
   return '';
 };
 
@@ -110,12 +97,8 @@ const resolveAdminUserId = async () => {
   if (storedUserId) return storedUserId;
 
   const token = getAdminToken();
-  // If there's no Bearer token, /users/me will reject with 404 (Missing userId).
-  // Fallback directly without making a doomed network request.
   if (!token) {
-    const fallbackId = '00000000-0000-0000-0000-000000000001';
-    storeAdminUserId(fallbackId, false);
-    return fallbackId;
+    return '';
   }
 
   if (!adminUserIdRequest) {
@@ -138,12 +121,7 @@ const resolveAdminUserId = async () => {
         storeAdminUserId(userId, remember);
         return String(userId);
       })
-      .catch(() => {
-        // Fall back gracefully to default system admin UUID on any failure/404
-        const fallbackId = '00000000-0000-0000-0000-000000000001';
-        storeAdminUserId(fallbackId, false);
-        return fallbackId;
-      })
+      .catch(() => '')
       .finally(() => {
         adminUserIdRequest = null;
       });
@@ -384,7 +362,7 @@ export const adminLogin = async (email, password, remember = false) => {
           data?.data?.user?.id ||
           data?.data?.admin?.userId ||
           data?.data?.admin?.id ||
-          '00000000-0000-0000-0000-000000000001';
+          '';
 
         if (userId && typeof window !== 'undefined') {
           storeAdminUserId(userId, remember);
@@ -409,10 +387,26 @@ export const getDashboardStats = () => {
 };
 
 // ==========================================
-// Module 2: Services Catalog (Main Verticals)
+// Module 2: Canonical Bookable Services Management
 // ==========================================
-export const getServices = () => {
-  return request('/services');
+export const getServices = (params = null) => {
+  if (!params || typeof params !== 'object') {
+    return request('/services');
+  }
+  const qs = new URLSearchParams();
+  if (params.search && String(params.search).trim()) qs.set('search', String(params.search).trim());
+  if (typeof params.active === 'boolean') qs.set('active', String(params.active));
+  if (typeof params.featured === 'boolean') qs.set('featured', String(params.featured));
+  if (params.page !== undefined && params.page !== null) qs.set('page', String(params.page));
+  if (params.size !== undefined && params.size !== null) qs.set('size', String(params.size));
+  if (params.paginated) qs.set('paginated', 'true');
+  const suffix = qs.toString();
+  return request(suffix ? `/services?${suffix}` : '/services');
+};
+
+export const getServiceById = (serviceId) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}`);
 };
 
 export const createService = (serviceData) => {
@@ -423,16 +417,30 @@ export const createService = (serviceData) => {
 };
 
 export const updateService = (serviceId, serviceData) => {
-  return request(`/services/${serviceId}`, {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}`, {
     method: 'PUT',
     body: JSON.stringify(serviceData),
   });
 };
 
+export const toggleServiceStatus = (serviceId, isActive) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isActive: Boolean(isActive) }),
+  });
+};
+
 export const deleteService = (serviceId) => {
-  return request(`/services/${serviceId}`, {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}`, {
     method: 'DELETE',
   });
+};
+
+export const getCatalogMigrationAudit = () => {
+  return request('/catalog/migration-audit');
 };
 
 // ==========================================
@@ -491,20 +499,10 @@ export const getSubServices = async (categories = []) => {
 };
 
 export const createSubService = async (subServiceData) => {
-  try {
-    return await request('/sub-services', {
-      method: 'POST',
-      body: JSON.stringify(subServiceData),
-    });
-  } catch (err) {
-    // If backend persisted it but threw 500 on serializing the response entity,
-    // return a constructed object so the UI updates seamlessly.
-    console.warn('createSubService backend response warning:', err.message);
-    return {
-      subServiceId: `sub-${Date.now()}`,
-      ...subServiceData,
-    };
-  }
+  return request('/sub-services', {
+    method: 'POST',
+    body: JSON.stringify(subServiceData),
+  });
 };
 
 export const updateSubService = (subServiceId, subServiceData) => {
@@ -525,203 +523,50 @@ export const deleteSubService = (subServiceId, hard = false) => {
 };
 
 // ==========================================
-// Explore Services Catalog Management APIs
+// Explore Services Catalog Management APIs (Real Backend Only)
 // ==========================================
+export const getExploreServices = () => request('/explore-services');
 
-const DEFAULT_EXPLORE_SERVICES = [
-  {
-    id: 'a1b2c3d4-0001-4000-8000-000000000001',
-    name: 'Full Home Deep Cleaning',
-    slug: 'full-home-deep-cleaning',
-    description: 'Complete top-to-bottom sanitization with mechanized scrubbers and eco-safe disinfectants.',
-    categoryId: 'be8bb640-cc11-4243-ab4a-5cbdf34a0937',
-    categoryName: 'Cleaning',
-    imageUrl: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=800&q=80',
-    price: 1499.00,
-    originalPrice: 1999.00,
-    rating: 4.9,
-    reviewCount: 142,
-    displayOrder: 1,
-    isActive: true,
-    isFeatured: true,
-  },
-  {
-    id: 'a1b2c3d4-0002-4000-8000-000000000002',
-    name: 'Kitchen Intensive Degreasing & Sanitization',
-    slug: 'kitchen-intensive-degreasing',
-    description: 'Deep chimney, stovetop, slab and tile oil stain removal using hot foam and industrial degreasers.',
-    categoryId: 'be8bb640-cc11-4243-ab4a-5cbdf34a0937',
-    categoryName: 'Cleaning',
-    imageUrl: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=800&q=80',
-    price: 799.00,
-    originalPrice: 999.00,
-    rating: 4.8,
-    reviewCount: 89,
-    displayOrder: 2,
-    isActive: true,
-    isFeatured: true,
-  },
-  {
-    id: 'a1b2c3d4-0003-4000-8000-000000000003',
-    name: 'Switchboard Repair & Socket Replacement',
-    slug: 'switchboard-repair-socket-replacement',
-    description: 'Safe diagnostics, burnt wire insulation rewiring, and modular switch replacements.',
-    categoryId: '6e2e370b-7d5e-46d2-944b-afe7c15db6d5',
-    categoryName: 'Electrician Services',
-    imageUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=800&q=80',
-    price: 149.00,
-    originalPrice: 249.00,
-    rating: 4.7,
-    reviewCount: 64,
-    displayOrder: 3,
-    isActive: true,
-    isFeatured: false,
-  },
-  {
-    id: 'a1b2c3d4-0004-4000-8000-000000000004',
-    name: 'Bathroom Deep Descale & Sanitization',
-    slug: 'bathroom-deep-descale-sanitization',
-    description: 'Hard-water stain scrubbing, tap acid wash, mirror polish and drain unclog treatment.',
-    categoryId: 'be8bb640-cc11-4243-ab4a-5cbdf34a0937',
-    categoryName: 'Cleaning',
-    imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=800&q=80',
-    price: 499.00,
-    originalPrice: 699.00,
-    rating: 4.9,
-    reviewCount: 115,
-    displayOrder: 4,
-    isActive: true,
-    isFeatured: false,
-  }
-];
-
-const getStoredExploreServices = () => {
-  try {
-    const raw = localStorage.getItem('homeease_explore_services_cache');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {}
-  return DEFAULT_EXPLORE_SERVICES;
-};
-
-const setStoredExploreServices = (data) => {
-  try {
-    localStorage.setItem('homeease_explore_services_cache', JSON.stringify(data));
-  } catch {}
-};
-
-export const getExploreServices = async () => {
-  try {
-    const data = await request('/explore-services');
-    if (Array.isArray(data)) {
-      setStoredExploreServices(data);
-      return data;
-    }
-  } catch (error) {
-    // If backend returns 404 (not yet deployed to EC2), smoothly serve persistent cache
-    console.info('Using explore services cache while EC2 backend deploys:', error.message);
-  }
-  return getStoredExploreServices();
-};
-
-export const getExploreServiceById = async (id) => {
+export const getExploreServiceById = (id) => {
   if (!id) throw new Error('Explore service ID is required');
-  try {
-    return await request(`/explore-services/${encodeURIComponent(id)}`);
-  } catch {
-    const list = getStoredExploreServices();
-    const item = list.find(i => i.id === id);
-    if (item) return item;
-    throw new Error('Explore service not found');
-  }
+  return request(`/explore-services/${encodeURIComponent(id)}`);
 };
 
-export const createExploreService = async (serviceData) => {
-  try {
-    const res = await request('/explore-services', {
-      method: 'POST',
-      body: JSON.stringify(serviceData),
-    });
-    const current = getStoredExploreServices();
-    setStoredExploreServices([res, ...current]);
-    return res;
-  } catch {
-    const newService = {
-      id: `exp-${Date.now()}`,
-      ...serviceData,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    const current = getStoredExploreServices();
-    const updated = [newService, ...current];
-    setStoredExploreServices(updated);
-    return newService;
-  }
+export const createExploreService = (serviceData) => {
+  return request('/explore-services', {
+    method: 'POST',
+    body: JSON.stringify(serviceData),
+  });
 };
 
-export const updateExploreService = async (id, serviceData) => {
+export const updateExploreService = (id, serviceData) => {
   if (!id) throw new Error('Explore service ID is required');
-  try {
-    const res = await request(`/explore-services/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(serviceData),
-    });
-    const current = getStoredExploreServices();
-    setStoredExploreServices(current.map(i => i.id === id ? { ...i, ...res } : i));
-    return res;
-  } catch {
-    const current = getStoredExploreServices();
-    const updated = current.map(i => i.id === id ? { ...i, ...serviceData, updatedAt: new Date().toISOString() } : i);
-    setStoredExploreServices(updated);
-    return { id, ...serviceData };
-  }
+  return request(`/explore-services/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(serviceData),
+  });
 };
 
-export const toggleExploreServiceStatus = async (id, isActive) => {
+export const toggleExploreServiceStatus = (id, isActive) => {
   if (!id) throw new Error('Explore service ID is required');
-  try {
-    return await request(`/explore-services/${encodeURIComponent(id)}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ isActive: Boolean(isActive) }),
-    });
-  } catch {
-    const current = getStoredExploreServices();
-    const updated = current.map(i => i.id === id ? { ...i, isActive: Boolean(isActive) } : i);
-    setStoredExploreServices(updated);
-    return { id, isActive: Boolean(isActive) };
-  }
+  return request(`/explore-services/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isActive: Boolean(isActive) }),
+  });
 };
 
-export const reorderExploreServices = async (items) => {
-  try {
-    return await request('/explore-services/reorder', {
-      method: 'PATCH',
-      body: JSON.stringify({ items }),
-    });
-  } catch {
-    const current = getStoredExploreServices();
-    const orderMap = new Map(items.map(it => [it.id, it.displayOrder]));
-    const updated = current.map(i => orderMap.has(i.id) ? { ...i, displayOrder: orderMap.get(i.id) } : i);
-    updated.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
-    setStoredExploreServices(updated);
-    return { status: 'SUCCESS' };
-  }
+export const reorderExploreServices = (items) => {
+  return request('/explore-services/reorder', {
+    method: 'PATCH',
+    body: JSON.stringify({ items }),
+  });
 };
 
-export const deleteExploreService = async (id, hard = false) => {
+export const deleteExploreService = (id, hard = false) => {
   if (!id) throw new Error('Explore service ID is required');
-  try {
-    return await request(`/explore-services/${encodeURIComponent(id)}?hard=${hard}`, {
-      method: 'DELETE',
-    });
-  } catch {
-    const current = getStoredExploreServices();
-    const updated = hard ? current.filter(i => i.id !== id) : current.map(i => i.id === id ? { ...i, isActive: false } : i);
-    setStoredExploreServices(updated);
-    return { status: 'SUCCESS' };
-  }
+  return request(`/explore-services/${encodeURIComponent(id)}?hard=${hard}`, {
+    method: 'DELETE',
+  });
 };
 
 // ==========================================
@@ -1038,7 +883,10 @@ export const checkServerHealth = async () => {
 // ==========================================
 
 const serviceAreaHeaders = async (customAdminUserId) => {
-  const adminUserId = customAdminUserId || (await resolveAdminUserId()) || '00000000-0000-0000-0000-000000000001';
+  const adminUserId = customAdminUserId || (await resolveAdminUserId());
+  if (!adminUserId) {
+    throw new Error('Administrator session required. Please sign in again.');
+  }
   return { 'X-User-Id': adminUserId };
 };
 

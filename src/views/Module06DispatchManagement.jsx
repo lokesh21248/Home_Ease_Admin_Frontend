@@ -99,9 +99,10 @@ export const Module06DispatchManagement = ({
 
   // WebSocket Subscription to live dispatch events
   useEffect(() => {
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsHost = window.location.hostname === 'localhost' ? '3.108.55.219' : window.location.host;
-    const wsUrl = `${wsProtocol}//${wsHost}/ws`;
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const wsUrl = isLocal
+      ? 'wss://3-108-55-219.sslip.io/ws'
+      : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
 
     try {
       const socket = new WebSocket(wsUrl);
@@ -211,12 +212,12 @@ export const Module06DispatchManagement = ({
           customerPhone: b.customerPhone || b.user?.phoneNumber || '',
           customerLat: b.userLat || b.lat,
           customerLng: b.userLng || b.lng,
-          pincode: b.servicePincode || b.pincode || b.address?.pincode || '500081',
-          totalAmount: b.totalAmount || b.pricing?.finalAmount || 499,
+          pincode: b.servicePincode || b.pincode || b.address?.pincode || '',
+          totalAmount: b.totalAmount || b.pricing?.finalAmount || 0,
           currentRound: 1,
           currentRadiusMeters: 3000,
-          pendingOffersCount: 2,
-          secondsRemaining: 15,
+          pendingOffersCount: b.pendingOffersCount ?? 0,
+          secondsRemaining: b.secondsRemaining ?? 0,
           createdAt: b.createdAt
         });
       }
@@ -251,8 +252,8 @@ export const Module06DispatchManagement = ({
           customerPhone: b.customerPhone || b.user?.phoneNumber || '',
           customerLat: b.userLat || b.lat,
           customerLng: b.userLng || b.lng,
-          pincode: b.servicePincode || b.pincode || b.address?.pincode || '500081',
-          totalAmount: b.totalAmount || b.pricing?.finalAmount || 499,
+          pincode: b.servicePincode || b.pincode || b.address?.pincode || '',
+          totalAmount: b.totalAmount || b.pricing?.finalAmount || 0,
           status: 'WORKER_NOT_FOUND',
           createdAt: b.createdAt
         });
@@ -578,7 +579,7 @@ export const Module06DispatchManagement = ({
                         <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                           <span className="flex items-center gap-1">
                             <MapPin className="w-3 h-3 text-blue-500" />
-                            <span>Pincode: {b.pincode || '500081'}</span>
+                            <span>Pincode: {b.pincode || 'N/A'}</span>
                           </span>
                           {b.customerLat && (
                             <span className="font-mono text-slate-400">
@@ -684,18 +685,18 @@ export const Module06DispatchManagement = ({
                             <div className="font-bold text-slate-900">{b.serviceName || 'Home Service'}</div>
                             <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
                               <MapPin className="w-3 h-3 text-blue-500" />
-                              <span>{b.pincode || '500081'} Hub</span>
+                              <span>{b.pincode ? `${b.pincode} Hub` : 'Pincode N/A'}</span>
                             </div>
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="font-bold text-slate-800">{b.customerName || 'Customer'}</div>
-                            <div className="text-[11px] text-slate-500 mt-0.5 font-mono">{b.customerPhone || '+91 98765 43210'}</div>
+                            <div className="text-[11px] text-slate-500 mt-0.5 font-mono">{b.customerPhone || '—'}</div>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-slate-500">
-                            {b.createdAt ? new Date(b.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '10m ago'}
+                            {b.createdAt ? new Date(b.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
                           </td>
                           <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
-                            ₹{b.totalAmount || 499}
+                            {b.totalAmount != null ? `₹${b.totalAmount}` : '—'}
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <div className="flex items-center justify-end gap-2">
@@ -852,13 +853,29 @@ export const Module06DispatchManagement = ({
                       <th className="py-3 px-4">Booking Ref</th>
                       <th className="py-3 px-4">Search Radius</th>
                       <th className="py-3 px-4">Eligible Workers</th>
+                      <th className="py-3 px-4">Rejection Reasons</th>
                       <th className="py-3 px-4">Kafka / Push Status</th>
                       <th className="py-3 px-4">Outcome</th>
                       <th className="py-3 px-4">Timestamp</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
-                    {dispatchLogs.map((log, idx) => (
+                    {dispatchLogs.map((log, idx) => {
+                      let parsedReasons = null;
+                      if (log.rejectedWorkerReasons) {
+                        try {
+                          parsedReasons = typeof log.rejectedWorkerReasons === 'string'
+                            ? JSON.parse(log.rejectedWorkerReasons)
+                            : log.rejectedWorkerReasons;
+                        } catch {
+                          parsedReasons = null;
+                        }
+                      }
+                      const reasonEntries = parsedReasons && typeof parsedReasons === 'object'
+                        ? Object.entries(parsedReasons)
+                        : [];
+
+                      return (
                       <tr key={log.logId || idx} className="hover:bg-slate-50/70 transition">
                         <td className="py-3 px-4 font-mono text-slate-400">
                           #{String(log.logId || `LOG-${idx}`).slice(0, 8)}
@@ -867,20 +884,40 @@ export const Module06DispatchManagement = ({
                           #{String(log.bookingId || '').slice(0, 8)}
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-700">
-                          {log.searchRadiusMeters ? `${(log.searchRadiusMeters / 1000).toFixed(1)} km` : '3.0 km'}
+                          {log.searchRadiusMeters != null ? `${(log.searchRadiusMeters / 1000).toFixed(1)} km` : '—'}
                         </td>
                         <td className="py-3 px-4 font-mono">
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-bold">
-                            {log.eligibleWorkersCount ?? 3} qualified
+                            {log.eligibleWorkersCount ?? 0} qualified
                           </span>
+                        </td>
+                        <td className="py-3 px-4 max-w-xs">
+                          {reasonEntries.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {reasonEntries.slice(0, 4).map(([wId, reason]) => (
+                                <span
+                                  key={wId}
+                                  className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-mono text-[10px]"
+                                  title={`${wId}: ${String(reason)}`}
+                                >
+                                  {String(wId).slice(0, 6)}: {String(reason)}
+                                </span>
+                              ))}
+                              {reasonEntries.length > 4 && (
+                                <span className="text-[10px] text-slate-400 font-mono">+{reasonEntries.length - 4} more</span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">None recorded</span>
+                          )}
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-1.5">
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200">
-                              KAFKA {log.kafkaStatus || 'SENT'}
+                            <span className="px-2 py-0.5 rounded-full bg-slate-50 text-slate-700 text-[10px] font-bold border border-slate-200">
+                              KAFKA {log.kafkaStatus || 'N/A'}
                             </span>
                             <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold border border-blue-200">
-                              FCM {log.fcmStatus || 'SENT'}
+                              FCM {log.fcmStatus || 'N/A'}
                             </span>
                           </div>
                         </td>
@@ -888,10 +925,11 @@ export const Module06DispatchManagement = ({
                           <StatusBadge status={log.assignmentStatus || 'PENDING'} />
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-400 text-[11px]">
-                          {log.createdAt ? new Date(log.createdAt).toLocaleTimeString() : 'Just now'}
+                          {log.createdAt ? new Date(log.createdAt).toLocaleTimeString() : '—'}
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>
