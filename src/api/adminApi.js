@@ -1,19 +1,23 @@
 /**
  * HomeEase Admin Panel — Live Backend API Client
- * Base URL: https://3-108-55-219.sslip.io (AWS Live Cloud Server)
+ * Uses same-origin /api/v1/admin proxy in HTTPS browser environments to avoid Mixed Content & CORS errors.
  */
 
 const rawBaseUrl = import.meta.env?.VITE_API_BASE_URL || '';
 
 export const API_BASE_URL = (() => {
+  if (typeof window !== 'undefined') {
+    const isHttpsPage = window.location?.protocol === 'https:';
+    if (rawBaseUrl && !(isHttpsPage && /^http:\/\//i.test(rawBaseUrl))) {
+      return rawBaseUrl;
+    }
+    // Route through Vite dev proxy or Vercel rewrite (/api/:path*) to avoid CORS and HTTPS->HTTP Mixed Content
+    return '/api/v1/admin';
+  }
   if (rawBaseUrl) {
     return rawBaseUrl;
   }
-  // In browser, route through Vite proxy or Vercel rewrite to prevent CORS issues
-  if (typeof window !== 'undefined') {
-    return '/api/v1/admin';
-  }
-  return 'https://3-108-55-219.sslip.io/api/v1/admin';
+  return 'http://3.107.161.126:8080/api/v1/admin';
 })();
 
 export const API_ROOT_URL = API_BASE_URL.replace(/\/admin\/?$/, '');
@@ -373,8 +377,13 @@ export const adminLogin = async (email, password, remember = false) => {
   }
 
   // Demo token fallback removed — real admin login via /api/v1/admin/auth/login is required.
-  const message = lastError?.message || 'Login failed. Please verify your credentials.';
-  throw new Error(message);
+  const rawMessage = lastError?.message || 'Login failed. Please verify your credentials.';
+  if (/failed to fetch|networkerror|load failed/i.test(rawMessage)) {
+    throw new Error(
+      `Unable to reach the HomeEase backend (${API_BASE_URL}). Verify the AWS backend & database connection are healthy and the Vercel API rewrite is active.`
+    );
+  }
+  throw new Error(rawMessage);
 };
 
 // ==========================================

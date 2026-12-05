@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const PROXY_TARGET = process.env.VITE_PROXY_TARGET || 'https://3-108-55-219.sslip.io'
+const PROXY_TARGET = process.env.VITE_PROXY_TARGET || 'http://3.107.161.126:8080'
 
 // https://vite.dev/config/
 export default defineConfig({

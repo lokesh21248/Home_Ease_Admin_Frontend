@@ -96,7 +96,7 @@ export const Module06Dispatch = ({
   useEffect(() => {
     const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     const wsUrl = isLocal
-      ? 'wss://3-108-55-219.sslip.io/ws'
+      ? 'ws://3.107.161.126:8080/ws'
       : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
 
     try {

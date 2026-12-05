@@ -127,3 +127,21 @@ test('Module07Services UI implements all 5 wizard steps and atomic pricing modal
   assert.equal(jsx.includes('updateServicePricing'), true);
   assert.equal(jsx.includes('decideWorkerEligibility'), true);
 });
+
+test('Vercel rewrite, workflow, and adminApi prevent HTTPS->HTTP Mixed Content and stale EC2 IPs', () => {
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const apiRewrite = vercelCfg.rewrites.find((r) => r.source === '/api/:path*');
+  assert.ok(apiRewrite && apiRewrite.destination.includes('http://3.107.161.126:8080/api/:path*'));
+  assert.equal(JSON.stringify(vercelCfg).includes('3-108-55-219'), false);
+
+  const deployYml = fs.readFileSync(path.join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
+  assert.equal(deployYml.includes("|| '/api/v1/admin'"), true);
+
+  const apiJs = fs.readFileSync(path.join(ROOT, 'src/api/adminApi.js'), 'utf8');
+  assert.equal(apiJs.includes("window.location?.protocol === 'https:'"), true);
+  assert.equal(apiJs.includes('/^http:\\/\\//i.test(rawBaseUrl)'), true);
+
+  const authJsx = fs.readFileSync(path.join(ROOT, 'src/views/Module01Auth.jsx'), 'utf8');
+  assert.equal(authJsx.includes('/health'), true);
+  assert.equal(authJsx.includes('Math.random()'), false);
+});

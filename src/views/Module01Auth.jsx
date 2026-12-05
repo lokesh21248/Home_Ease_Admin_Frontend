@@ -3,7 +3,7 @@ import {
   Mail, Lock, Eye, EyeOff, Check, ShieldCheck, Zap, Clock, Cloud,
   Truck, MapPin, Bell, ArrowRight, Loader2, Database, AlertCircle, X, CheckCircle2
 } from 'lucide-react';
-import { adminLogin, setAdminToken } from '../api/adminApi';
+import { adminLogin, API_ROOT_URL, setAdminToken } from '../api/adminApi';
 
 /**
  * Modern SVG Logo for HomeEase matching official branding
@@ -68,21 +68,48 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
   const [rememberSession, setRememberSession] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [latency, setLatency] = useState(34);
+  const [latency, setLatency] = useState(null);
+  const [backendHealth, setBackendHealth] = useState('checking'); // 'checking' | 'healthy' | 'unreachable'
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSent, setForgotSent] = useState(false);
 
-  // Subtle live ping simulation for latency
+  // Measure actual backend health via /api/v1/health instead of simulated status
   useEffect(() => {
-    const timer = setInterval(() => {
-      setLatency(prev => {
-        const delta = Math.floor(Math.random() * 5) - 2;
-        const next = prev + delta;
-        return Math.max(28, Math.min(42, next));
-      });
-    }, 4000);
-    return () => clearInterval(timer);
+    let active = true;
+    const probeHealth = async () => {
+      const start = Date.now();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(`${API_ROOT_URL}/health`, {
+          method: 'GET',
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        if (!active) return;
+        const elapsed = Math.max(1, Date.now() - start);
+        if (res.ok) {
+          setBackendHealth('healthy');
+          setLatency(elapsed);
+        } else {
+          setBackendHealth('unreachable');
+          setLatency(null);
+        }
+      } catch {
+        clearTimeout(timeoutId);
+        if (!active) return;
+        setBackendHealth('unreachable');
+        setLatency(null);
+      }
+    };
+
+    probeHealth();
+    const timer = setInterval(probeHealth, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
 
   const handleLoginSubmit = async (e) => {
@@ -445,22 +472,55 @@ export const Module01Auth = ({ onLoginSuccess, currentRole, setCurrentRole }) =>
           </form>
 
           {/* System Status Pill Banner */}
-          <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 flex items-center justify-between text-xs transition">
+          <div
+            className={`p-3 rounded-xl border flex items-center justify-between text-xs transition ${
+              backendHealth === 'unreachable'
+                ? 'bg-red-50/60 border-red-200'
+                : backendHealth === 'checking'
+                  ? 'bg-amber-50/50 border-amber-200'
+                  : 'bg-emerald-50/50 border-emerald-100'
+            }`}
+          >
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+              <span
+                className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                  backendHealth === 'unreachable'
+                    ? 'bg-red-500'
+                    : backendHealth === 'checking'
+                      ? 'bg-amber-500 animate-pulse'
+                      : 'bg-emerald-500 animate-pulse'
+                }`}
+              />
               <span className="font-bold text-slate-800">AWS</span>
               <span className="text-slate-500 font-medium text-[11px] sm:text-xs">
-                ap-southeast-2 (Sydney)
+                EC2 Backend Gateway
               </span>
             </div>
 
             <span className="text-slate-300">|</span>
 
             <div className="text-slate-500 font-medium text-[11px] sm:text-xs">
-              System Status: <span className="text-emerald-600 font-bold">Healthy</span>{' '}
-              <span className="text-slate-400 font-mono text-[10px] sm:text-[11px]">
-                (Latency {latency}ms)
-              </span>
+              System Status:{' '}
+              <span
+                className={`font-bold ${
+                  backendHealth === 'unreachable'
+                    ? 'text-red-600'
+                    : backendHealth === 'checking'
+                      ? 'text-amber-600'
+                      : 'text-emerald-600'
+                }`}
+              >
+                {backendHealth === 'unreachable'
+                  ? 'Unreachable'
+                  : backendHealth === 'checking'
+                    ? 'Checking...'
+                    : 'Healthy'}
+              </span>{' '}
+              {latency != null && (
+                <span className="text-slate-400 font-mono text-[10px] sm:text-[11px]">
+                  (Latency {latency}ms)
+                </span>
+              )}
             </div>
           </div>
 
