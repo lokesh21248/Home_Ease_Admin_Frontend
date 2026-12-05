@@ -420,6 +420,7 @@ export default function App() {
           {activeModule === 'services' && (
             <Module07Services
               services={categories}
+              workers={workers}
               onRefresh={syncAllLiveData}
             />
           )}

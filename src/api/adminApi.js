@@ -384,6 +384,17 @@ export const getDashboardStats = () => {
   return request('/dashboard/stats');
 };
 
+// Shared list unwrapper for paginated or envelope responses
+const unwrapList = (res) => {
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.content)) return res.content;
+  if (Array.isArray(res?.items)) return res.items;
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res?.workers)) return res.workers;
+  if (Array.isArray(res?.services)) return res.services;
+  return [];
+};
+
 // ==========================================
 // Module 2: Canonical Bookable Services Management
 // ==========================================
@@ -395,6 +406,9 @@ export const getServices = (params = null) => {
   if (params.search && String(params.search).trim()) qs.set('search', String(params.search).trim());
   if (typeof params.active === 'boolean') qs.set('active', String(params.active));
   if (typeof params.featured === 'boolean') qs.set('featured', String(params.featured));
+  if (params.status && String(params.status).trim() && String(params.status).toUpperCase() !== 'ALL') {
+    qs.set('status', String(params.status).trim().toUpperCase());
+  }
   if (params.page !== undefined && params.page !== null) qs.set('page', String(params.page));
   if (params.size !== undefined && params.size !== null) qs.set('size', String(params.size));
   if (params.paginated) qs.set('paginated', 'true');
@@ -422,6 +436,22 @@ export const updateService = (serviceId, serviceData) => {
   });
 };
 
+export const updateServicePricing = (serviceId, pricingData) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}/pricing`, {
+    method: 'PATCH',
+    body: JSON.stringify(pricingData),
+  });
+};
+
+export const publishService = (serviceId, publishData = null) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}/publish`, {
+    method: 'POST',
+    body: publishData ? JSON.stringify(publishData) : undefined,
+  });
+};
+
 export const toggleServiceStatus = (serviceId, isActive) => {
   if (!serviceId) throw new Error('Service ID is required');
   return request(`/services/${encodeURIComponent(serviceId)}/status`, {
@@ -437,6 +467,40 @@ export const deleteService = (serviceId) => {
   });
 };
 
+export const getServicePincodes = (serviceId) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}/pincodes`);
+};
+
+export const updateServicePincodes = (serviceId, payload) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}/pincodes`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+};
+
+export const getServiceWorkers = (serviceId) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}/workers`);
+};
+
+export const assignWorkersToService = (serviceId, payload) => {
+  if (!serviceId) throw new Error('Service ID is required');
+  return request(`/services/${encodeURIComponent(serviceId)}/workers`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+};
+
+export const decideWorkerEligibility = (serviceId, workerId, payload) => {
+  if (!serviceId || !workerId) throw new Error('Service ID and Worker ID are required');
+  return request(`/services/${encodeURIComponent(serviceId)}/workers/${encodeURIComponent(workerId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+};
+
 export const getCatalogMigrationAudit = () => {
   return request('/catalog/migration-audit');
 };
@@ -444,8 +508,9 @@ export const getCatalogMigrationAudit = () => {
 // ==========================================
 // Module 4 & 3: Worker Partner Governance & KYC
 // ==========================================
-export const getWorkers = () => {
-  return request('/workers');
+export const getWorkers = async () => {
+  const res = await request('/workers');
+  return unwrapList(res);
 };
 
 export const getWorkerById = (workerId) => {
@@ -487,9 +552,10 @@ export const updateWorkerQualifications = (workerId, workingPincodes = '') => {
 // ==========================================
 // Module 5: Customer & User Management (Read-Only)
 // ==========================================
-export const getUsers = (role) => {
+export const getUsers = async (role) => {
   const query = role ? `?role=${encodeURIComponent(role)}` : '';
-  return request(`/users${query}`);
+  const res = await request(`/users${query}`);
+  return unwrapList(res);
 };
 
 export const getUserById = (userId) => {
@@ -506,8 +572,9 @@ export const updateUserRole = (userId, role) => {
 // ==========================================
 // Module 6: Promotional Banners
 // ==========================================
-export const getBanners = (activeOnly = false) => {
-  return request(`/banners?activeOnly=${activeOnly}`);
+export const getBanners = async (activeOnly = false) => {
+  const res = await request(`/banners?activeOnly=${activeOnly}`);
+  return unwrapList(res);
 };
 
 export const getBannerById = (bannerId) => {
@@ -542,8 +609,9 @@ export const deleteBanner = (bannerId, hard = false) => {
 // ==========================================
 // Module 7: Coupons & Discounts
 // ==========================================
-export const getCoupons = (activeOnly = false) => {
-  return request(`/coupons?activeOnly=${activeOnly}`);
+export const getCoupons = async (activeOnly = false) => {
+  const res = await request(`/coupons?activeOnly=${activeOnly}`);
+  return unwrapList(res);
 };
 
 export const getCouponById = (couponId) => {
@@ -574,8 +642,9 @@ export const deleteCoupon = (couponId, hard = false) => {
 // ==========================================
 // Module 8: Financials & Payment Audit
 // ==========================================
-export const getPayments = () => {
-  return request('/payments');
+export const getPayments = async () => {
+  const res = await request('/payments');
+  return unwrapList(res);
 };
 
 export const getPaymentById = (paymentId) => {
@@ -656,12 +725,39 @@ export const getBookingById = async (bookingId) => {
 
 export const getBookings = async (suppliedLiveMap) => {
   try {
-    const liveMap = suppliedLiveMap === undefined
-      ? await request('/locations/live-map')
-      : suppliedLiveMap;
-    const rawList = liveMap?.activeBookings || [];
+    const startDate = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const endDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
-    if (!Array.isArray(rawList) || rawList.length === 0) {
+    const [liveMapRes, calendarRes, failedRes] = await Promise.allSettled([
+      suppliedLiveMap === undefined ? request('/locations/live-map') : Promise.resolve(suppliedLiveMap),
+      request(`/calendar/events?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`),
+      request('/dispatch/failed-bookings'),
+    ]);
+
+    const mergedById = new Map();
+    const pushItem = (item) => {
+      if (!item || typeof item !== 'object') return;
+      const id = item.bookingId || item.id;
+      if (!id) return;
+      const existing = mergedById.get(id) || {};
+      mergedById.set(id, { ...existing, ...item, bookingId: id, id });
+    };
+
+    if (liveMapRes.status === 'fulfilled') {
+      const liveList = liveMapRes.value?.activeBookings || [];
+      if (Array.isArray(liveList)) liveList.forEach(pushItem);
+    }
+    if (calendarRes.status === 'fulfilled') {
+      const calList = unwrapList(calendarRes.value);
+      calList.forEach(pushItem);
+    }
+    if (failedRes.status === 'fulfilled') {
+      const failList = unwrapList(failedRes.value);
+      failList.forEach(pushItem);
+    }
+
+    const rawList = Array.from(mergedById.values());
+    if (rawList.length === 0) {
       return [];
     }
 
@@ -675,16 +771,19 @@ export const getBookings = async (suppliedLiveMap) => {
         id: id,
         customerName: d.userName || b.customerName || 'Customer',
         customerPhone: d.userPhone || b.customerPhone || 'N/A',
-        serviceName: d.serviceName || b.serviceName || 'Home Service',
-        status: d.status || b.bookingStatus || 'PENDING',
-        bookingStatus: d.status || b.bookingStatus || 'PENDING',
-        assignedWorkerId: d.workerId || b.assignedWorkerId,
-        assignedWorkerName: d.workerName || b.assignedWorkerName,
-        assignedWorkerPhone: d.workerPhone || b.assignedWorkerPhone,
+        serviceName: d.serviceNameSnapshot || d.serviceName || b.serviceName || 'Home Service',
+        status: d.status || b.status || b.bookingStatus || 'PENDING',
+        bookingStatus: d.status || b.bookingStatus || b.status || 'PENDING',
+        assignedWorkerId: d.workerId || b.workerId || b.assignedWorkerId,
+        assignedWorkerName: d.workerName || b.workerName || b.assignedWorkerName,
+        assignedWorkerPhone: d.workerPhone || b.workerPhone || b.assignedWorkerPhone,
         totalAmount: Number(d.totalAmount ?? d.baseAmount ?? b.totalAmount ?? 0),
-        baseAmount: Number(d.baseAmount ?? d.totalAmount ?? 0),
+        baseAmount: Number(d.baseAmount ?? d.totalAmount ?? b.baseAmount ?? 0),
         extraAmount: Number(d.extraAmount ?? 0),
         discountAmount: Number(d.discountAmount ?? 0),
+        taxAmount: Number(d.taxAmount ?? b.taxAmount ?? 0),
+        workerPayout: d.workerPayout ?? b.workerPayout,
+        pricingVersion: d.pricingVersion ?? b.pricingVersion,
         paymentStatus: d.paymentStatus || b.paymentStatus || 'PENDING',
         paymentMethod: d.paymentMethod || b.paymentMethod || 'COD',
         scheduledAt: d.scheduledAt || b.scheduledAt,
@@ -695,7 +794,6 @@ export const getBookings = async (suppliedLiveMap) => {
       };
     };
 
-    // Hydrate in controlled batches of 5 to prevent proxy socket exhaustion and connection reset
     const results = [];
     const BATCH_SIZE = 5;
 
@@ -712,23 +810,15 @@ export const getBookings = async (suppliedLiveMap) => {
       results.push(...chunkResults);
     }
 
-    return results;
+    return results.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   } catch (err) {
-    console.warn('getBookings live-map fetch error:', err.message);
+    console.warn('getBookings fetch error:', err.message);
     return [];
   }
 };
 
 export const updateBookingStatus = async (bookingId, status) => {
-  // Attempt both public state-machine endpoint and admin endpoint
-  try {
-    const res = await fetch(`${API_ROOT_URL}/bookings/${bookingId}/status?status=${encodeURIComponent(status)}`, {
-      method: 'PATCH',
-    });
-    if (res.ok) return await res.json();
-  } catch {}
-
-  return request(`/bookings/${bookingId}/status?status=${encodeURIComponent(status)}`, {
+  return request(`${API_ROOT_URL}/bookings/${encodeURIComponent(bookingId)}/status?status=${encodeURIComponent(status)}`, {
     method: 'PATCH',
   });
 };

@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  slugify,
+  generateServiceCode,
+  normalizeCode,
+  calculatePricingPreview,
+  validateWizardStep,
+  buildServiceUpsertPayload,
+  mapServiceToWizardState,
+  emptyWizardState,
+} from '../src/utils/serviceWizardHelpers.js';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+test('Step 1: auto-generates service code and editable URL slug cleanly', () => {
+  assert.equal(slugify('Deep Bathroom Cleaning!'), 'deep-bathroom-cleaning');
+  const code = generateServiceCode('Deep Bathroom Cleaning', '9021');
+  assert.equal(code, 'SVC-DEEPBATH-9021');
+  assert.equal(normalizeCode('  custom_code 12 '), 'CUSTOM_CODE-12');
+});
+
+test('Step 2: calculates Fixed, Hourly extension, GST, worker payout, and platform commission accurately', () => {
+  const fixed = calculatePricingPreview({
+    pricingType: 'FIXED',
+    basePrice: '500',
+    mrp: '699',
+    gstPercentage: '18',
+    workerPayout: '380',
+  });
+  assert.equal(fixed.basePrice, 500);
+  assert.equal(fixed.taxAmount, 90);
+  assert.equal(fixed.customerTotal, 590);
+  assert.equal(fixed.workerPayout, 380);
+  assert.equal(fixed.platformCommission, 120);
+  assert.equal(fixed.commissionPct, 24);
+
+  const hourly = calculatePricingPreview({
+    pricingType: 'HOURLY',
+    basePrice: '400',
+    minDurationMinutes: '60',
+    maxDurationMinutes: '180',
+    additionalIntervalMinutes: '30',
+    additionalIntervalPrice: '150',
+    gstPercentage: '18',
+    workerPayout: '320',
+  });
+  // Base 400 + 150 interval = 550 + 18% GST (99) = 649
+  assert.equal(hourly.oneExtensionTotal, 649);
+});
+
+test('Step validation enforces conditional pricing, booking modes, and pincode coverage', () => {
+  const blank = emptyWizardState(0);
+  assert.match(validateWizardStep(1, blank), /Service name is required/);
+
+  const badHourly = {
+    ...blank,
+    name: 'AC Wash',
+    pricingType: 'HOURLY',
+    basePrice: '499',
+    minDurationMinutes: '120',
+    maxDurationMinutes: '60',
+  };
+  assert.match(validateWizardStep(2, badHourly), /Maximum duration/);
+
+  const noModes = {
+    ...blank,
+    instantBookingEnabled: false,
+    scheduledBookingEnabled: false,
+  };
+  assert.match(validateWizardStep(3, noModes), /Enable at least one booking mode/);
+
+  const noPins = {
+    ...blank,
+    allPincodesEnabled: false,
+    availablePincodes: [],
+  };
+  assert.match(validateWizardStep(4, noPins), /Select at least one serviceable pincode/);
+});
+
+test('buildServiceUpsertPayload shapes Draft vs Publish and forces requireConfirmedQuote for STARTING_FROM', () => {
+  const form = {
+    ...emptyWizardState(2),
+    name: 'Full Plumbing Check',
+    pricingType: 'STARTING_FROM',
+    basePrice: '199',
+    gstPercentage: '18',
+    workerPayout: '159.2',
+    allPincodesEnabled: false,
+    availablePincodes: ['500081'],
+  };
+
+  const draft = buildServiceUpsertPayload(form, 'DRAFT');
+  assert.equal(draft.status, 'DRAFT');
+  assert.equal(draft.isActive, false);
+  assert.equal(draft.requireConfirmedQuote, true);
+
+  const published = buildServiceUpsertPayload(form, 'PUBLISH');
+  assert.equal(published.status, 'PUBLISHED');
+  assert.equal(published.isActive, true);
+  assert.deepEqual(published.availablePincodes, ['500081']);
+
+  const roundTripped = mapServiceToWizardState({
+    serviceId: '11111111-1111-1111-1111-111111111111',
+    name: 'Full Plumbing Check',
+    pricingType: 'STARTING_FROM',
+    basePrice: 199,
+    version: 3,
+    pricingVersion: 4,
+    availablePincodes: ['500081'],
+    allPincodesEnabled: false,
+  });
+  assert.equal(roundTripped.version, 3);
+  assert.equal(roundTripped.pricingVersion, 4);
+  assert.deepEqual(roundTripped.availablePincodes, ['500081']);
+});
+
+test('Module07Services UI implements all 5 wizard steps and atomic pricing modal', () => {
+  const jsx = fs.readFileSync(path.join(ROOT, 'src/views/Module07Services.jsx'), 'utf8');
+  assert.equal(jsx.includes('#155EEF'), true);
+  assert.equal(jsx.includes('Save Draft'), true);
+  assert.equal(jsx.includes('Publish Service'), true);
+  assert.equal(jsx.includes('Customer App Preview'), true);
+  assert.equal(jsx.includes('Worker Dispatch Card Preview'), true);
+  assert.equal(jsx.includes('updateServicePricing'), true);
+  assert.equal(jsx.includes('decideWorkerEligibility'), true);
+});
