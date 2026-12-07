@@ -22,6 +22,24 @@ export const API_BASE_URL = (() => {
 
 export const API_ROOT_URL = API_BASE_URL.replace(/\/admin\/?$/, '');
 
+export const ADMIN_AUTH_EXPIRED_EVENT = 'homeease:admin-auth-expired';
+
+export const getAdminWebSocketUrl = (path = '/ws') => {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const configuredWsUrl = (import.meta.env?.VITE_WS_URL || '').trim();
+  if (configuredWsUrl) {
+    const isHttpsPage = typeof window !== 'undefined' && window.location?.protocol === 'https:';
+    if (!(isHttpsPage && /^ws:\/\//i.test(configuredWsUrl))) {
+      return configuredWsUrl;
+    }
+  }
+  if (typeof window !== 'undefined' && window.location?.host) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host}${normalizedPath}`;
+  }
+  return `ws://127.0.0.1:8080${normalizedPath}`;
+};
+
 // ==========================================
 // Token & Session Storage Management
 // ==========================================
@@ -47,13 +65,33 @@ const removeStorageValue = (storage, keys) => {
   keys.forEach((key) => storage?.removeItem(key));
 };
 
+const isJwtExpired = (token) => {
+  if (!token || !token.includes('.')) return false;
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2 || typeof atob !== 'function') return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (typeof payload?.exp === 'number') {
+      return payload.exp * 1000 <= Date.now();
+    }
+  } catch {}
+  return false;
+};
+
 export const getAdminToken = () => {
   if (typeof window === 'undefined') return '';
-  return (
+  const token =
     getStorageValue(sessionStorage, STORAGE_KEYS.token) ||
     getStorageValue(localStorage, STORAGE_KEYS.token) ||
-    ''
-  );
+    '';
+  if (token && isJwtExpired(token)) {
+    removeStorageValue(sessionStorage, STORAGE_KEYS.token);
+    removeStorageValue(localStorage, STORAGE_KEYS.token);
+    removeStorageValue(sessionStorage, STORAGE_KEYS.authenticated);
+    removeStorageValue(localStorage, STORAGE_KEYS.authenticated);
+    return '';
+  }
+  return token;
 };
 
 export const getAdminUserId = () => {
@@ -247,6 +285,17 @@ export async function request(endpoint, options = {}) {
     }
 
     if (!response.ok) {
+      const isAuthEndpoint = /\/auth\/login/i.test(endpoint);
+      if (
+        !isAuthEndpoint &&
+        (response.status === 401 ||
+          (response.status === 403 && (!token || endpoint === '/dashboard/stats')))
+      ) {
+        clearAdminToken();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(ADMIN_AUTH_EXPIRED_EVENT));
+        }
+      }
       const bodyMsg = typeof data === 'object' && data?.message
         ? data.message
         : typeof data === 'string' && data.length > 0

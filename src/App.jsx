@@ -16,7 +16,9 @@ import {
   getLiveMap,
   getBookings,
   getNotifications,
-  clearAdminToken
+  getAdminToken,
+  clearAdminToken,
+  ADMIN_AUTH_EXPIRED_EVENT
 } from './api/adminApi';
 
 // Import Module Views
@@ -41,15 +43,7 @@ import { Module17SupportComplaints } from './views/Module17SupportComplaints';
 
 const isAdminAuthenticated = () => {
   if (typeof window === 'undefined') return false;
-
-  return (
-    sessionStorage.getItem('homeease_admin_authenticated') === 'true' ||
-    localStorage.getItem('homeease_admin_authenticated') === 'true' ||
-    sessionStorage.getItem('adminAuthenticated') === 'true' ||
-    localStorage.getItem('adminAuthenticated') === 'true' ||
-    !!(sessionStorage.getItem('adminToken') || localStorage.getItem('adminToken')) ||
-    !!(sessionStorage.getItem('homeease_admin_token') || localStorage.getItem('homeease_admin_token'))
-  );
+  return Boolean(getAdminToken());
 };
 
 export default function App() {
@@ -135,6 +129,9 @@ export default function App() {
         setRawStats(stats);
         setServerOnline(true);
       } catch (err) {
+        if (/HTTP (401|403)/.test(err?.message || '')) {
+          return;
+        }
         console.warn('Dashboard stats error:', err.message);
         setServerOnline(false);
       }
@@ -251,6 +248,13 @@ export default function App() {
   }, []);
 
   // Fetch initial data on mount and auto-poll every 10 seconds for real-time customer bookings
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onAuthExpired = () => handleLogout();
+    window.addEventListener(ADMIN_AUTH_EXPIRED_EVENT, onAuthExpired);
+    return () => window.removeEventListener(ADMIN_AUTH_EXPIRED_EVENT, onAuthExpired);
+  }, []);
+
   useEffect(() => {
     if (!isAuthenticated) return undefined;
 

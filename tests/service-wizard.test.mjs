@@ -145,3 +145,21 @@ test('Vercel rewrite, workflow, and adminApi prevent HTTPS->HTTP Mixed Content a
   assert.equal(authJsx.includes('/health'), true);
   assert.equal(authJsx.includes('Math.random()'), false);
 });
+
+test('Local Vite proxy, WebSocket helper, and stale-token guard route localhost:5173 cleanly to 127.0.0.1:8080', async () => {
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+  assert.equal(viteCfg.includes("'http://127.0.0.1:8080'"), true);
+  assert.equal(viteCfg.includes("'/ws'"), true);
+  assert.equal(viteCfg.includes('ws: true'), true);
+
+  const dispatchJsx = fs.readFileSync(path.join(ROOT, 'src/views/Module06Dispatch.jsx'), 'utf8');
+  const dispatchMgmtJsx = fs.readFileSync(path.join(ROOT, 'src/views/Module06DispatchManagement.jsx'), 'utf8');
+  assert.equal(dispatchJsx.includes('3.107.161.126'), false);
+  assert.equal(dispatchMgmtJsx.includes('3.107.161.126'), false);
+  assert.equal(dispatchJsx.includes('getAdminWebSocketUrl'), true);
+  assert.equal(dispatchMgmtJsx.includes('getAdminWebSocketUrl'), true);
+
+  const { getAdminWebSocketUrl, ADMIN_AUTH_EXPIRED_EVENT } = await import('../src/api/adminApi.js');
+  assert.equal(getAdminWebSocketUrl('/ws'), 'ws://127.0.0.1:8080/ws');
+  assert.equal(ADMIN_AUTH_EXPIRED_EVENT, 'homeease:admin-auth-expired');
+});

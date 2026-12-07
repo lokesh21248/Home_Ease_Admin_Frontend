@@ -13,7 +13,8 @@ import {
   retryDispatch,
   getCandidatesForBooking,
   cancelDispatch,
-  forceReassignBooking
+  forceReassignBooking,
+  getAdminWebSocketUrl
 } from '../api/adminApi';
 
 const HYDERABAD_CLUSTERS = [
@@ -99,10 +100,7 @@ export const Module06DispatchManagement = ({
 
   // WebSocket Subscription to live dispatch events
   useEffect(() => {
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const wsUrl = isLocal
-      ? 'ws://3.107.161.126:8080/ws'
-      : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
+    const wsUrl = getAdminWebSocketUrl('/ws');
 
     try {
       const socket = new WebSocket(wsUrl);
