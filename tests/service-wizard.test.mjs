@@ -51,6 +51,24 @@ test('Step 2: calculates Fixed, Hourly extension, GST, worker payout, and platfo
   assert.equal(hourly.oneExtensionTotal, 649);
 });
 
+test('duration fields accept arbitrary positive whole minutes without rounding up', () => {
+  for (const minutes of [1, 3, 5, 10, 17, 95]) {
+    const form = { ...emptyWizardState(0), basePrice: '35', workerPayout: '25',
+      pricingType: 'HOURLY', minDurationMinutes: String(minutes),
+      maxDurationMinutes: String(minutes + 10), additionalIntervalMinutes: '1' };
+    assert.equal(validateWizardStep(2, form), null);
+    const payload = buildServiceUpsertPayload(form);
+    assert.equal(payload.minDurationMinutes, minutes);
+    assert.equal(payload.maxDurationMinutes, minutes + 10);
+    assert.equal(payload.additionalIntervalMinutes, 1);
+    assert.equal(payload.durationIntervalMinutes, 1);
+  }
+  for (const invalid of ['0', '-5', '2.5', '']) {
+    const form = { ...emptyWizardState(0), basePrice: '35', workerPayout: '25', minDurationMinutes: invalid };
+    assert.match(validateWizardStep(2, form), /positive whole number/);
+  }
+});
+
 test('Step validation enforces conditional pricing, booking modes, and pincode coverage', () => {
   const blank = emptyWizardState(0);
   assert.match(validateWizardStep(1, blank), /Service name is required/);

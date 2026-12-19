@@ -446,15 +446,21 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
   const handleSaveQuickPricing = async (e) => {
     e.preventDefault();
     if (!pricingModalSvc) return;
+    const validationError = validateWizardStep(2, pricingForm);
+    if (validationError) {
+      showToast('error', validationError);
+      return;
+    }
     setSavingPricing(true);
     try {
       const updated = await updateServicePricing(pricingModalSvc.serviceId, {
         pricingType: pricingForm.pricingType,
         basePrice: roundMoney(pricingForm.basePrice),
         mrp: pricingForm.mrp !== '' ? roundMoney(pricingForm.mrp) : null,
-        minDurationMinutes: parseInt(pricingForm.minDurationMinutes, 10) || 60,
-        maxDurationMinutes: parseInt(pricingForm.maxDurationMinutes, 10) || 240,
-        additionalIntervalMinutes: parseInt(pricingForm.additionalIntervalMinutes, 10) || 30,
+        minDurationMinutes: Number(pricingForm.minDurationMinutes),
+        maxDurationMinutes: pricingForm.pricingType === 'HOURLY' ? Number(pricingForm.maxDurationMinutes) : Number(pricingForm.minDurationMinutes),
+        additionalIntervalMinutes: pricingForm.pricingType === 'HOURLY' ? Number(pricingForm.additionalIntervalMinutes) : 30,
+        ...(pricingForm.pricingType === 'HOURLY' ? { durationIntervalMinutes: Number(pricingForm.additionalIntervalMinutes) } : {}),
         additionalIntervalPrice: roundMoney(pricingForm.additionalIntervalPrice || 0),
         gstPercentage: pricingForm.gstPercentage !== '' ? roundMoney(pricingForm.gstPercentage) : 0,
         workerPayout: roundMoney(pricingForm.workerPayout),
@@ -1199,8 +1205,8 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                         <input
                           id="svc-min-dur"
                           type="number"
-                          min="15"
-                          step="15"
+                          min="1"
+                          step="1"
                           value={form.minDurationMinutes}
                           onChange={(e) => updateField('minDurationMinutes', e.target.value)}
                           className={inputCls}
@@ -1215,8 +1221,8 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                           <input
                             id="svc-max-dur"
                             type="number"
-                            min={form.minDurationMinutes || 15}
-                            step="15"
+                            min={form.minDurationMinutes || 1}
+                            step="1"
                             value={form.maxDurationMinutes}
                             onChange={(e) => updateField('maxDurationMinutes', e.target.value)}
                             className={inputCls}
@@ -1235,8 +1241,8 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                           <input
                             id="svc-int-mins"
                             type="number"
-                            min="15"
-                            step="15"
+                            min="1"
+                            step="1"
                             value={form.additionalIntervalMinutes}
                             onChange={(e) => updateField('additionalIntervalMinutes', e.target.value)}
                             className={inputCls}
@@ -2061,8 +2067,8 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                   <label className={labelCls}>Min Duration (min)</label>
                   <input
                     type="number"
-                    min="15"
-                    step="15"
+                    min="1"
+                    step="1"
                     value={pricingForm.minDurationMinutes}
                     onChange={(e) => setPricingForm((p) => ({ ...p, minDurationMinutes: e.target.value }))}
                     className={inputCls}
@@ -2086,7 +2092,8 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                     <label className={labelCls}>Max Dur (min)</label>
                     <input
                       type="number"
-                      min="15"
+                      min={pricingForm.minDurationMinutes || 1}
+                      step="1"
                       value={pricingForm.maxDurationMinutes}
                       onChange={(e) => setPricingForm((p) => ({ ...p, maxDurationMinutes: e.target.value }))}
                       className={inputCls}
@@ -2096,7 +2103,8 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                     <label className={labelCls}>Interval (min)</label>
                     <input
                       type="number"
-                      min="15"
+                      min="1"
+                      step="1"
                       value={pricingForm.additionalIntervalMinutes}
                       onChange={(e) => setPricingForm((p) => ({ ...p, additionalIntervalMinutes: e.target.value }))}
                       className={inputCls}

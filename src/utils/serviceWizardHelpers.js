@@ -233,6 +233,10 @@ export const mapServiceToWizardState = (svc) => {
   };
 };
 
+export const isPositiveMinute = (value) =>
+  value !== '' && value !== null && value !== undefined &&
+  Number.isSafeInteger(Number(value)) && Number(value) > 0 && Number(value) <= 2147483647;
+
 export const calculatePricingPreview = (form) => {
   const basePrice = Math.max(0, roundMoney(form?.basePrice || 0));
   const mrpRaw = form?.mrp !== '' && form?.mrp !== null && form?.mrp !== undefined ? roundMoney(form.mrp) : null;
@@ -248,9 +252,9 @@ export const calculatePricingPreview = (form) => {
   const commissionPct = basePrice > 0 ? Math.round((platformCommission / basePrice) * 1000) / 10 : 0;
   const discountPct = mrp && mrp > basePrice ? Math.round(((mrp - basePrice) / mrp) * 100) : 0;
 
-  const minDur = Math.max(15, parseInt(form?.minDurationMinutes, 10) || 60);
-  const maxDur = Math.max(minDur, parseInt(form?.maxDurationMinutes, 10) || minDur);
-  const intervalMins = Math.max(15, parseInt(form?.additionalIntervalMinutes, 10) || 30);
+  const minDur = isPositiveMinute(form?.minDurationMinutes) ? Number(form.minDurationMinutes) : 60;
+  const maxDur = Math.max(minDur, isPositiveMinute(form?.maxDurationMinutes) ? Number(form.maxDurationMinutes) : minDur);
+  const intervalMins = isPositiveMinute(form?.additionalIntervalMinutes) ? Number(form.additionalIntervalMinutes) : 30;
   const intervalPrice = form?.pricingType === 'HOURLY'
     ? Math.max(0, roundMoney(form?.additionalIntervalPrice || 0))
     : 0;
@@ -285,13 +289,12 @@ export const validateWizardStep = (step, form) => {
     const bp = Number(form.basePrice);
     if (form.basePrice === '' || !Number.isFinite(bp) || bp < 0) return 'Valid base price (>= ₹0) is required.';
     if (form.mrp !== '' && Number(form.mrp) < bp) return 'MRP cannot be lower than the base price.';
-    const minDur = parseInt(form.minDurationMinutes, 10);
-    if (!Number.isFinite(minDur) || minDur < 15) return 'Minimum duration must be at least 15 minutes.';
+    const minDur = Number(form.minDurationMinutes);
+    if (!isPositiveMinute(form.minDurationMinutes)) return 'Minimum duration must be a positive whole number of minutes.';
     if (form.pricingType === 'HOURLY') {
-      const maxDur = parseInt(form.maxDurationMinutes, 10);
-      if (!Number.isFinite(maxDur) || maxDur < minDur) return 'Maximum duration must be >= minimum duration.';
-      const stepMins = parseInt(form.additionalIntervalMinutes, 10);
-      if (!Number.isFinite(stepMins) || stepMins < 15) return 'Additional interval must be at least 15 minutes.';
+      const maxDur = Number(form.maxDurationMinutes);
+      if (!isPositiveMinute(form.maxDurationMinutes) || maxDur < minDur) return 'Maximum duration must be >= minimum duration.';
+      if (!isPositiveMinute(form.additionalIntervalMinutes)) return 'Additional interval must be a positive whole number of minutes.';
       if (Number(form.additionalIntervalPrice) < 0) return 'Additional interval price cannot be negative.';
     }
     const gst = Number(form.gstPercentage);
@@ -353,6 +356,7 @@ export const buildServiceUpsertPayload = (form, intent = 'PUBLISH') => {
     minDurationMinutes: pricing.minDur,
     maxDurationMinutes: form.pricingType === 'HOURLY' ? pricing.maxDur : pricing.minDur,
     additionalIntervalMinutes: form.pricingType === 'HOURLY' ? pricing.intervalMins : 30,
+    ...(form.pricingType === 'HOURLY' ? { durationIntervalMinutes: pricing.intervalMins } : {}),
     additionalIntervalPrice: form.pricingType === 'HOURLY' ? pricing.intervalPrice : 0,
     gstPercentage: form.gstPercentage !== '' ? roundMoney(form.gstPercentage) : 0,
     workerPayout: pricing.workerPayout,
