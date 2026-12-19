@@ -3,7 +3,10 @@
  * Uses same-origin /api/v1/admin proxy in HTTPS browser environments to avoid Mixed Content & CORS errors.
  */
 
-const rawBaseUrl = import.meta.env?.VITE_API_BASE_URL || '';
+import { DEFAULT_GATEWAY_URL } from '../config/gateway.js';
+import { fetchCompleteServiceCatalog } from '../utils/serviceCatalog.js';
+
+const rawBaseUrl = (import.meta.env?.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
 
 export const API_BASE_URL = (() => {
   if (typeof window !== 'undefined') {
@@ -17,7 +20,7 @@ export const API_BASE_URL = (() => {
   if (rawBaseUrl) {
     return rawBaseUrl;
   }
-  return 'http://3.107.161.126:8080/api/v1/admin';
+  return `${DEFAULT_GATEWAY_URL}/api/v1/admin`;
 })();
 
 export const API_ROOT_URL = API_BASE_URL.replace(/\/admin\/?$/, '');
@@ -37,7 +40,7 @@ export const getAdminWebSocketUrl = (path = '/ws') => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${protocol}//${window.location.host}${normalizedPath}`;
   }
-  return `ws://127.0.0.1:8080${normalizedPath}`;
+  return `${DEFAULT_GATEWAY_URL.replace(/^https:/, 'wss:')}${normalizedPath}`;
 };
 
 // ==========================================
@@ -473,6 +476,8 @@ export const getServices = (params = null) => {
   const suffix = qs.toString();
   return request(suffix ? `/services?${suffix}` : '/services');
 };
+
+export const getCompleteServiceCatalog = () => fetchCompleteServiceCatalog(getServices);
 
 export const getServiceById = (serviceId) => {
   if (!serviceId) throw new Error('Service ID is required');

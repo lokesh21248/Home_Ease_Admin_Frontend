@@ -59,8 +59,9 @@ The **Home Ease Admin Portal** provides platform administrators, dispatchers, an
 3. Configure Environment Variables:
    Create a `.env` file in the root directory:
    ```env
-   VITE_API_BASE_URL=http://localhost:8080/api/v1/admin
+   VITE_API_BASE_URL=/api/v1/admin
    ```
+   The development proxy and Vercel rewrite use the live HomeEase HTTPS gateway (`https://52-65-234-74.sslip.io`). To test against a locally running Spring Boot server instead, set `VITE_PROXY_TARGET=http://127.0.0.1:8080` in `.env.local`. Remove stale endpoint overrides and restart Vite after changing environment variables.
 
 4. Start the development server:
    ```bash

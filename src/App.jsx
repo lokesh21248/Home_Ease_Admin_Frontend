@@ -7,7 +7,7 @@ import {
 
 import {
   getDashboardStats,
-  getServices,
+  getCompleteServiceCatalog,
   getWorkers,
   getUsers,
   getBanners,
@@ -115,7 +115,7 @@ export default function App() {
   const [securitySettings, setSecuritySettings] = useState(DEFAULT_SECURITY_SETTINGS);
   const [auditLogs, setAuditLogs] = useState([]);
 
-  // Synchronize All Live Data from AWS Live Server (http://3.107.161.126:8080)
+  // Synchronize all live data through the configured API gateway
   const syncAllLiveData = useCallback(async () => {
     if (syncInProgress.current) return;
     syncInProgress.current = true;
@@ -139,10 +139,7 @@ export default function App() {
       // 2. Canonical Services Catalog (all sibling modules read categories as services list)
       let currentCategories = categories;
       try {
-        const sList = await getServices();
-        const normalized = Array.isArray(sList)
-          ? sList
-          : (Array.isArray(sList?.items) ? sList.items : []);
+        const normalized = await getCompleteServiceCatalog();
         setCategories(normalized);
         currentCategories = normalized;
       } catch (err) {
