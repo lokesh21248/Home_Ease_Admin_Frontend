@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Plus, Search, RefreshCw, Edit3, Power, Trash2, Star, Clock, CheckCircle2,
   AlertCircle, Upload, Image as ImageIcon, X, ChevronLeft, ChevronRight,
   ShieldCheck, MapPin, Users, DollarSign, Check, Eye
 } from 'lucide-react';
 import {
-  getServices,
+  getCompleteServiceCatalog,
   getServiceById,
   createService,
   updateService,
@@ -39,6 +39,7 @@ import {
   validateWizardStep,
   buildServiceUpsertPayload,
 } from '../utils/serviceWizardHelpers';
+import { filterServiceCatalog, serviceCatalogStats } from '../utils/serviceCatalog.js';
 
 const inputCls =
   'w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155EEF]/20 focus:border-[#155EEF] transition-colors placeholder:text-slate-400';
@@ -61,9 +62,12 @@ const StatusPill = ({ status, isActive }) => {
 };
 
 export const Module07Services = ({ services: initialServices = [], workers: propWorkers = [], onRefresh }) => {
-  const [items, setItems] = useState(initialServices);
+  const [items, setItems] = useState(() => Array.isArray(initialServices) ? initialServices : []);
   const [workersList, setWorkersList] = useState(propWorkers);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const requestSequence = useRef(0);
 
   // Catalog filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,37 +115,32 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   useEffect(() => {
-    if (Array.isArray(initialServices) && initialServices.length > 0 && items.length === 0) {
-      setItems(initialServices);
-    }
-  }, [initialServices, items.length]);
-
-  useEffect(() => {
     if (Array.isArray(propWorkers) && propWorkers.length > 0) {
       setWorkersList(propWorkers);
     }
   }, [propWorkers]);
 
   const loadServices = useCallback(async () => {
+    const sequence = ++requestSequence.current;
     setLoading(true);
+    setLoadError('');
     try {
-      const params = {
-        ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
-        ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
-        ...(featuredOnly ? { featured: true } : {}),
-      };
-      const res = await getServices(params);
-      const list = Array.isArray(res) ? res : (Array.isArray(res?.items) ? res.items : []);
+      const list = await getCompleteServiceCatalog();
+      if (sequence !== requestSequence.current) return;
       setItems(list);
+      setHasLoaded(true);
     } catch (err) {
-      showToast('error', `Failed to load services: ${err.message}`);
+      if (sequence === requestSequence.current) {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load service catalog.');
+      }
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
-  }, [searchQuery, statusFilter, featuredOnly, showToast]);
+  }, []);
 
   useEffect(() => {
     loadServices();
+    return () => { requestSequence.current += 1; };
   }, [loadServices]);
 
   const loadReferenceData = useCallback(async () => {
@@ -193,12 +192,11 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
   }, [wizardOpen, selectedStateId, selectedCityId]);
 
   // Stats
-  const stats = useMemo(() => {
-    const published = items.filter((s) => (s.status || (s.isActive ? 'PUBLISHED' : 'ARCHIVED')) === 'PUBLISHED' && s.isActive !== false).length;
-    const draft = items.filter((s) => s.status === 'DRAFT').length;
-    const featured = items.filter((s) => s.isFeatured).length;
-    return { total: items.length, published, draft, featured };
-  }, [items]);
+  const stats = useMemo(() => serviceCatalogStats(items), [items]);
+  const visibleItems = useMemo(() => filterServiceCatalog(items, {
+    search: searchQuery, status: statusFilter, featured: featuredOnly,
+  }), [items, searchQuery, statusFilter, featuredOnly]);
+  const showCount = (value) => hasLoaded || items.length > 0 ? value : '—';
 
   const openCreateWizard = () => {
     const nextOrder = items.reduce((m, s) => Math.max(m, Number(s.displayOrder || 0)), -1) + 1;
@@ -550,7 +548,8 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
             <button
               type="button"
               onClick={openCreateWizard}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#124ED1] rounded-md transition-colors"
+              disabled={loading || !!loadError || !hasLoaded}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#124ED1] rounded-md transition-colors disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
               Add Service
@@ -596,7 +595,7 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                {st === 'ALL' ? `All (${stats.total})` : st === 'PUBLISHED' ? `Published (${stats.published})` : st === 'DRAFT' ? `Drafts (${stats.draft})` : 'Archived'}
+                {st === 'ALL' ? `All (${showCount(stats.total)})` : st === 'PUBLISHED' ? `Published (${showCount(stats.published)})` : st === 'DRAFT' ? `Drafts (${showCount(stats.draft)})` : `Archived (${showCount(stats.archived)})`}
               </button>
             ))}
             <button
@@ -609,7 +608,7 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
               }`}
             >
               <Star className={`w-3.5 h-3.5 ${featuredOnly ? 'fill-[#155EEF]' : ''}`} />
-              Featured ({stats.featured})
+              Featured ({showCount(stats.featured)})
             </button>
           </div>
 
@@ -624,6 +623,22 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
             />
           </div>
         </div>
+
+        {loadError && (
+          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="min-w-0">
+                <p className="font-semibold">Could not load services</p>
+                <p className="break-words">{loadError}</p>
+                <p className="mt-1">{hasLoaded || items.length > 0 ? 'Showing last loaded catalog. Refresh before making changes.' : 'The service count is unavailable until the API responds.'}</p>
+              </div>
+            </div>
+            <button type="button" onClick={loadServices} disabled={loading} className="rounded-md border border-red-300 bg-white px-3 py-1.5 font-semibold disabled:opacity-50">
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Clean Structured Catalog Table */}
         <div className="mt-4 border border-slate-200 rounded-md overflow-x-auto bg-white">
@@ -645,14 +660,20 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                     Loading service catalog...
                   </td>
                 </tr>
-              ) : items.length === 0 ? (
+              ) : loadError && visibleItems.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-500">Catalog unavailable. Retry the request above.</td>
+                </tr>
+              ) : visibleItems.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-500">
-                    No services match the current filter. Click <strong className="text-slate-800">Add Service</strong> to create one.
+                    {items.length === 0
+                      ? 'No services exist in the catalog. Use Add Service to create your first service.'
+                      : 'No services match the current filters.'}
                   </td>
                 </tr>
               ) : (
-                items.map((svc) => {
+                visibleItems.map((svc) => {
                   const base = roundMoney(svc.basePrice ?? svc.startingPrice ?? 0);
                   const payout = roundMoney(svc.workerPayout ?? base * 0.8);
                   const commission = roundMoney(svc.platformCommission ?? Math.max(0, base - payout));
@@ -758,6 +779,7 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                           <button
                             type="button"
                             onClick={() => openEditWizard(svc)}
+                            disabled={loading || !!loadError || !hasLoaded}
                             className="p-1.5 text-slate-600 hover:text-[#155EEF] hover:bg-blue-50 rounded border border-transparent hover:border-blue-200"
                             title="Edit 5-Step Service Wizard"
                           >
@@ -766,6 +788,7 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                           <button
                             type="button"
                             onClick={() => openPricingModal(svc)}
+                            disabled={loading || !!loadError || !hasLoaded}
                             className="p-1.5 text-slate-600 hover:text-[#155EEF] hover:bg-blue-50 rounded border border-transparent hover:border-blue-200"
                             title="Atomic Pricing Update"
                           >
@@ -774,6 +797,7 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                           <button
                             type="button"
                             onClick={() => handleQuickToggleStatus(svc)}
+                            disabled={loading || !!loadError || !hasLoaded}
                             className="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded border border-transparent hover:border-emerald-200"
                             title={svc.status === 'DRAFT' ? 'Publish Service' : svc.isActive ? 'Deactivate Service' : 'Activate Service'}
                           >
@@ -782,6 +806,7 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(svc)}
+                            disabled={loading || !!loadError || !hasLoaded}
                             className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded border border-transparent hover:border-red-200"
                             title="Archive Service"
                           >

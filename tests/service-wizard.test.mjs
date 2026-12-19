@@ -131,7 +131,7 @@ test('Module07Services UI implements all 5 wizard steps and atomic pricing modal
 test('Vercel rewrite, workflow, and adminApi prevent HTTPS->HTTP Mixed Content and stale EC2 IPs', () => {
   const vercelCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const apiRewrite = vercelCfg.rewrites.find((r) => r.source === '/api/:path*');
-  assert.ok(apiRewrite && apiRewrite.destination.includes('http://3.107.161.126:8080/api/:path*'));
+  assert.ok(apiRewrite && apiRewrite.destination.includes('https://52-65-234-74.sslip.io/api/:path*'));
   assert.equal(JSON.stringify(vercelCfg).includes('3-108-55-219'), false);
 
   const deployYml = fs.readFileSync(path.join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
@@ -146,9 +146,11 @@ test('Vercel rewrite, workflow, and adminApi prevent HTTPS->HTTP Mixed Content a
   assert.equal(authJsx.includes('Math.random()'), false);
 });
 
-test('Local Vite proxy, WebSocket helper, and stale-token guard route localhost:5173 cleanly to 127.0.0.1:8080', async () => {
+test('Local Vite proxy and WebSocket helper default to the current HTTPS gateway and allow local overrides', async () => {
   const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
-  assert.equal(viteCfg.includes("'http://127.0.0.1:8080'"), true);
+  assert.equal(viteCfg.includes('VITE_PROXY_TARGET'), true);
+  assert.equal(viteCfg.includes('|| DEFAULT_GATEWAY_URL'), true);
+  assert.equal(viteCfg.includes('secure: true'), true);
   assert.equal(viteCfg.includes("'/ws'"), true);
   assert.equal(viteCfg.includes('ws: true'), true);
 
@@ -160,6 +162,6 @@ test('Local Vite proxy, WebSocket helper, and stale-token guard route localhost:
   assert.equal(dispatchMgmtJsx.includes('getAdminWebSocketUrl'), true);
 
   const { getAdminWebSocketUrl, ADMIN_AUTH_EXPIRED_EVENT } = await import('../src/api/adminApi.js');
-  assert.equal(getAdminWebSocketUrl('/ws'), 'ws://127.0.0.1:8080/ws');
+  assert.equal(getAdminWebSocketUrl('/ws'), 'wss://52-65-234-74.sslip.io/ws');
   assert.equal(ADMIN_AUTH_EXPIRED_EVENT, 'homeease:admin-auth-expired');
 });

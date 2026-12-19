@@ -5,11 +5,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "http://3.107.161.126:8080/api/:path*"
+      "destination": "https://52-65-234-74.sslip.io/api/:path*"
     },
     {
       "source": "/upload/:path*",
-      "destination": "http://3.107.161.126:8080/upload/:path*"
+      "destination": "https://52-65-234-74.sslip.io/upload/:path*"
     },
     {
       "source": "/(.*)",

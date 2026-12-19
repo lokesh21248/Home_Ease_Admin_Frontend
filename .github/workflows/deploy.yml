@@ -27,6 +27,9 @@ jobs:
       - name: Run Linter
         run: npm run lint
 
+      - name: Run catalog regression tests
+        run: node --test tests/*.test.mjs
+
       - name: Build Application
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || '/api/v1/admin' }}
