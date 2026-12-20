@@ -36,6 +36,11 @@ export const getAdminWebSocketUrl = (path = '/ws') => {
       return configuredWsUrl;
     }
   }
+  // A direct Core API base must also use Core for WSS, not the Vercel SPA host.
+  if (/^https?:\/\//i.test(rawBaseUrl)) {
+    const core = new URL(rawBaseUrl);
+    return `${core.protocol === 'https:' ? 'wss:' : 'ws:'}//${core.host}${normalizedPath}`;
+  }
   if (typeof window !== 'undefined' && window.location?.host) {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${protocol}//${window.location.host}${normalizedPath}`;
@@ -432,7 +437,7 @@ export const adminLogin = async (email, password, remember = false) => {
   const rawMessage = lastError?.message || 'Login failed. Please verify your credentials.';
   if (/failed to fetch|networkerror|load failed/i.test(rawMessage)) {
     throw new Error(
-      `Unable to reach the HomeEase backend (${API_BASE_URL}). Verify the AWS backend & database connection are healthy and the Vercel API rewrite is active.`
+      `Unable to reach the HomeEase backend (${API_BASE_URL}). Verify the configured Core backend and database are healthy and the API URL or proxy is correct.`
     );
   }
   throw new Error(rawMessage);
