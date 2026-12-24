@@ -7,6 +7,7 @@ import {
   Wallet, PieChart, Landmark, DollarSign
 } from 'lucide-react';
 import { StatusBadge } from '../components/StatusBadge';
+import { PaymentSandboxPanel } from '../components/PaymentSandboxPanel';
 import {
   updatePaymentStatus,
   getPendingPayouts,
@@ -227,6 +228,7 @@ export const Module09Financials = ({
 
   return (
     <div className="space-y-6">
+      <PaymentSandboxPanel />
 
       {/* Top Header */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
