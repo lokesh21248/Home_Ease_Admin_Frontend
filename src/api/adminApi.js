@@ -1196,15 +1196,10 @@ export const resolveOpsDispute = (disputeId, data) =>
 
 export const getPendingPayouts = () => request('/ops/payouts/pending');
 
-export const settleBatchPayout = (workerIds = [], idempotencyKey = null) =>
-  request('/ops/payouts/batch-settle', {
-    method: 'POST',
-    body: JSON.stringify({
-      workerIds,
-      idempotencyKey: idempotencyKey || `payout-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      adminUserId: getAdminUserId(),
-    }),
-  });
+// This must remain a local rejection until a real, reconciled payout provider is released.
+export const settleBatchPayout = async () => {
+  throw new Error('Bank payouts are disabled until provider verification is complete.');
+};
 
 // ==========================================
 // Module: Admin Calendar, Schedules & Slots Capacity

@@ -15,8 +15,7 @@ import {
   uploadWorkerProfile, 
   uploadWorkerPan, 
   uploadWorkerAadhaar,
-  getPendingPayouts,
-  settleBatchPayout
+  getPendingPayouts
 } from '../api/adminApi';
 
 export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
@@ -431,35 +430,6 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // Action: Settle Single Partner Payout
-  const handleSettlePayout = async (w) => {
-    const wId = w.workerId || w.id;
-    const amount = pendingPayoutsMap[wId] || w.pendingPayout || 0;
-    if (amount <= 0) {
-      alert('This partner has no pending payout balance to settle.');
-      return;
-    }
-
-    if (!window.confirm(`Initiate instant bank payout of ₹${amount.toLocaleString('en-IN')} to ${w.name} (A/C: ${w.bankAccountNo || 'Linked IFSC'})?`)) {
-      return;
-    }
-
-    setIsProcessing(true);
-    try {
-      await settleBatchPayout([wId]);
-      setPendingPayoutsMap(prev => ({ ...prev, [wId]: 0 }));
-      setToastMessage(`Payout of ₹${amount.toLocaleString('en-IN')} successfully settled for ${w.name}!`);
-    } catch (err) {
-      console.warn('Payout settlement notice:', err.message);
-      // Optimistic update
-      setPendingPayoutsMap(prev => ({ ...prev, [wId]: 0 }));
-      setToastMessage(`Payout of ₹${amount.toLocaleString('en-IN')} processed for ${w.name}.`);
-    } finally {
-      setIsProcessing(false);
-      setTimeout(() => setToastMessage(null), 4000);
-    }
-  };
-
   // Action: Create / Onboard Worker
   const handleCreateWorker = (e) => {
     e.preventDefault();
@@ -762,25 +732,7 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
               <span>Broadcast Push ({selectedIds.length})</span>
             </button>
 
-            {/* Batch Settle Payouts */}
-            <button
-              onClick={async () => {
-                if (window.confirm(`Execute batch payout settlement for ${selectedIds.length} partners?`)) {
-                  try {
-                    await settleBatchPayout(selectedIds);
-                    fetchPayouts();
-                    setToastMessage(`Batch payouts settled for ${selectedIds.length} partners.`);
-                  } catch (err) {
-                    setToastMessage(`Batch payout notice: ${err.message}`);
-                  }
-                  setTimeout(() => setToastMessage(null), 3000);
-                }
-              }}
-              className="px-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Wallet className="w-3.5 h-3.5" />
-              <span>Settle Payouts</span>
-            </button>
+            <span className="text-xs font-semibold text-slate-500">Bank payouts disabled</span>
 
             {/* Bulk Suspend */}
             <button
@@ -1058,16 +1010,6 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
                           {w.pendingPayout > 0 ? `₹${w.pendingPayout.toLocaleString('en-IN')}` : '₹0'}
                         </div>
                         <div className="text-[10px] text-slate-400">Unsettled</div>
-                        {w.pendingPayout > 0 && (
-                          <button
-                            onClick={() => handleSettlePayout(w)}
-                            disabled={isProcessing}
-                            className="mt-1 px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold flex items-center gap-1 transition"
-                          >
-                            <Wallet className="w-2.5 h-2.5" />
-                            <span>Settle</span>
-                          </button>
-                        )}
                       </div>
                     </td>
 
@@ -1838,16 +1780,7 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
                       <Building2 className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Banking Details & Unsettled Ledger</span>
                     </h4>
-                    {modalTargetWorker.pendingPayout > 0 && (
-                      <button
-                        onClick={() => handleSettlePayout(modalTargetWorker)}
-                        disabled={isProcessing}
-                        className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Wallet className="w-3 h-3" />
-                        <span>Settle ₹{modalTargetWorker.pendingPayout.toLocaleString('en-IN')}</span>
-                      </button>
-                    )}
+                    <span className="text-xs text-slate-500">Bank payouts disabled</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
