@@ -11,7 +11,6 @@ import { PaymentSandboxPanel } from '../components/PaymentSandboxPanel';
 import {
   updatePaymentStatus,
   getPendingPayouts,
-  settleBatchPayout,
   getOpsDisputes,
   resolveOpsDispute
 } from '../api/adminApi';
@@ -39,9 +38,6 @@ export const Module09Financials = ({
   // Partner Payouts State
   const [pendingPayouts, setPendingPayouts] = useState([]);
   const [loadingPayouts, setLoadingPayouts] = useState(false);
-  const [selectedWorkers, setSelectedWorkers] = useState([]);
-  const [isSettling, setIsSettling] = useState(false);
-  const [payoutReceipt, setPayoutReceipt] = useState(null);
 
   // Disputes & Reversals State
   const [disputes, setDisputes] = useState([]);
@@ -67,7 +63,6 @@ export const Module09Financials = ({
       const res = await getPendingPayouts();
       const list = Array.isArray(res) ? res : (res?.data || []);
       setPendingPayouts(list);
-      setSelectedWorkers(list.map(p => p.workerId));
     } catch (err) {
       console.warn('Failed to load pending payouts:', err);
     } finally {
@@ -93,38 +88,6 @@ export const Module09Financials = ({
     if (activeTab === 'payouts') loadPayouts();
     if (activeTab === 'disputes') loadDisputes();
   }, [activeTab, loadPayouts, loadDisputes]);
-
-  // Handle Batch Payout Execution
-  const handleSettleBatch = async () => {
-    if (selectedWorkers.length === 0) {
-      showAlert('error', 'Select at least one partner for batch settlement.');
-      return;
-    }
-    setIsSettling(true);
-    try {
-      const idempotencyKey = `payout-batch-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const res = await settleBatchPayout(selectedWorkers, idempotencyKey);
-      const batchRef = res?.batchReference || res?.[0]?.razorpayPayoutId || idempotencyKey;
-      const totalAmt = pendingPayouts
-        .filter(p => selectedWorkers.includes(p.workerId))
-        .reduce((sum, p) => sum + Number(p.pendingBalance || p.balance || 0), 0);
-
-      setPayoutReceipt({
-        batchRef,
-        count: selectedWorkers.length,
-        totalAmount: totalAmt,
-        timestamp: new Date().toLocaleTimeString('en-IN')
-      });
-
-      showAlert('success', `Batch payout executed successfully! Batch Ref: #${batchRef.slice(0, 14)}`);
-      loadPayouts();
-      if (onRefresh) onRefresh();
-    } catch (err) {
-      showAlert('error', `Batch settlement failed: ${err.message}`);
-    } finally {
-      setIsSettling(false);
-    }
-  };
 
   // Handle Dispute Resolution
   const handleResolveDispute = async (e) => {
@@ -246,7 +209,7 @@ export const Module09Financials = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Automated 80/20 customer escrow settlements, Razorpay Route partner batch payouts, and audit-proof journal accounts.
+                Review transaction and ledger records. Online payments and bank payouts are unavailable.
               </p>
             </div>
           </div>
@@ -583,50 +546,18 @@ export const Module09Financials = ({
                   <span>Refresh</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleSettleBatch}
-                  disabled={isSettling || selectedWorkers.length === 0}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>{isSettling ? 'Executing...' : `Execute Batch Settlement (${selectedWorkers.length})`}</span>
-                </button>
               </div>
             </div>
 
-            {/* Payout Batch Receipt Banner */}
-            {payoutReceipt && (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span className="font-bold text-xs text-emerald-900">Batch Payout Processed Successfully</span>
-                  </div>
-                  <p className="text-xs text-emerald-700 mt-0.5">
-                    Disbursed <strong className="font-mono">₹{payoutReceipt.totalAmount.toFixed(2)}</strong> across {payoutReceipt.count} verified partners. Batch Ref: #{payoutReceipt.batchRef.slice(0, 16)} at {payoutReceipt.timestamp}.
-                  </p>
-                </div>
-                <button onClick={() => setPayoutReceipt(null)} className="text-emerald-700 hover:text-emerald-900"><X className="w-4 h-4" /></button>
-              </div>
-            )}
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Bank payouts are disabled. Historical settlement figures are recorded ledger values, not verified bank transfers.
+            </div>
 
             {/* Payouts Table */}
             <div className="overflow-x-auto border border-slate-200 rounded-2xl overflow-hidden">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3 px-4 w-10">
-                      <input
-                        type="checkbox"
-                        checked={pendingPayouts.length > 0 && selectedWorkers.length === pendingPayouts.length}
-                        onChange={(e) => {
-                          if (e.target.checked) setSelectedWorkers(pendingPayouts.map(p => p.workerId));
-                          else setSelectedWorkers([]);
-                        }}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                      />
-                    </th>
                     <th className="py-3 px-4">Partner Name & ID</th>
                     <th className="py-3 px-4">Phone / Account</th>
                     <th className="py-3 px-4">Pending Balance</th>
@@ -637,34 +568,22 @@ export const Module09Financials = ({
                 <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
                   {pendingPayouts.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-16 text-center text-slate-400">
+                      <td colSpan={5} className="py-16 text-center text-slate-400">
                         <Wallet className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-                        <p className="font-bold text-slate-700">Zero Pending Payouts</p>
-                        <p className="text-xs text-slate-400 mt-0.5">All partner accounts have been fully settled via Razorpay Route.</p>
+                        <p className="font-bold text-slate-700">No pending payout records</p>
+                        <p className="text-xs text-slate-400 mt-0.5">An empty list does not confirm bank settlement.</p>
                       </td>
                     </tr>
                   ) : (
                     pendingPayouts.map((w) => {
-                      const isSelected = selectedWorkers.includes(w.workerId);
                       return (
                         <tr key={w.workerId} className="hover:bg-slate-50/80 transition">
-                          <td className="py-3.5 px-4">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={(e) => {
-                                if (e.target.checked) setSelectedWorkers([...selectedWorkers, w.workerId]);
-                                else setSelectedWorkers(selectedWorkers.filter(id => id !== w.workerId));
-                              }}
-                              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                            />
-                          </td>
                           <td className="py-3.5 px-4">
                             <div className="font-bold text-slate-900">{w.workerName || w.name || 'Partner'}</div>
                             <div className="text-[10px] text-slate-400 font-mono">{w.workerId}</div>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-slate-600">
-                            {w.phone || w.accountNumber || 'UPI VPA: partner@okhdfcbank'}
+                            {w.phone || w.accountNumber || 'Not available'}
                           </td>
                           <td className="py-3.5 px-4 font-mono text-emerald-600 font-bold text-sm">
                             ₹{Number(w.pendingBalance || w.balance || 0).toFixed(2)}
@@ -674,7 +593,7 @@ export const Module09Financials = ({
                           </td>
                           <td className="py-3.5 px-4">
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              READY FOR PAYOUT
+                              PAYOUTS PAUSED
                             </span>
                           </td>
                         </tr>
@@ -922,7 +841,7 @@ export const Module09Financials = ({
                   ₹{pendingPayoutsTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </div>
                 <p className="text-[11px] text-amber-800">
-                  Net payable balance queued for Razorpay Route partner batch transfer.
+                  Recorded partner payable balance; bank transfer is disabled.
                 </p>
               </div>
             </div>
@@ -948,7 +867,7 @@ export const Module09Financials = ({
                 <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
                   <span className="text-amber-600 font-bold block text-[10px]">Step 3: Partner Settlement</span>
                   <div className="font-bold text-slate-900">Debit WORKER_PAYABLE</div>
-                  <div className="text-slate-500 font-mono text-[11px]">Credit ASSET_CASH (Razorpay)</div>
+                  <div className="text-slate-500 font-mono text-[11px]">Credit ASSET_CASH (provider confirmation required)</div>
                 </div>
 
                 <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
