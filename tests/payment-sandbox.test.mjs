@@ -38,3 +38,32 @@ test('a pending refund is not reported as refunded',async()=>{
   },true);
   assert.equal((await api.refund(fixture)).refundedVerified,false);
 });
+
+test('reconciliation uses explicit POST and same fixture ID',async()=>{
+  const api=makeSandboxApi(async(path, options)=>{
+    assert.equal(path,sandboxFixturePath(fixture)+'/reconcile');
+    assert.equal(options.method,'POST');
+    return {paymentId:id, providerStatus:'succeeded', capturedVerified:true};
+  },true);
+  assert.equal((await api.reconcile(fixture)).capturedVerified,true);
+});
+test('disabled history and reconcile never hit request',async()=>{
+  const api=makeSandboxApi(()=>assert.fail('request'),false);
+  await assert.rejects(api.history(fixture),/disabled/);
+  await assert.rejects(api.reconcile(fixture),/disabled/);
+});
+test('history exposes signed receipt but does not imply success',async()=>{
+  const api=makeSandboxApi(async (path,options)=>{
+    assert.equal(path,sandboxFixturePath(fixture)+'/history');
+    assert.equal(options.method,'GET');
+    return {receipts:[{eventId:'evt_1',eventType:'payment_succeeded',resourceType:'payment_details',receivedAt:'2026-12-24T00:00:00Z',extra:'discard'}],
+      observations:[{resourceType:'payment_details',providerStatus:'processing',verifiedSuccess:true,observedAt:'2026-12-24T00:00:00Z'}]};
+  },true);
+  const history=await api.history(fixture);
+  assert.equal(history.receipts[0].extra,undefined);
+  assert.equal(history.observations[0].verifiedSuccess,false);
+});
+test('malformed history fails closed',async()=>{
+  const api=makeSandboxApi(async()=>({receipts:[{eventId:'invalid / id'}],observations:[]}),true);
+  await assert.rejects(api.history(fixture),/Invalid sandbox receipt/);
+});
