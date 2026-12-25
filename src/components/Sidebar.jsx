@@ -4,7 +4,7 @@ import {
   Wrench, MapPin, Navigation, Clock, CreditCard,
   Tag, ShieldAlert, Bell, BarChart3, Settings,
   ChevronLeft, ChevronRight, X, ChevronDown, ChevronUp,
-  Sparkles, Lock, MessageCircle
+  Sparkles, Lock
 } from 'lucide-react';
 
 export const Sidebar = ({
@@ -44,7 +44,6 @@ export const Sidebar = ({
     { id: 'support', label: 'Support & Complaints', icon: ShieldAlert },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'analytics', label: 'Reports & Analytics', icon: BarChart3 },
-    { id: 'whatsapp-otp', label: 'WhatsApp OTP', icon: MessageCircle },
     { id: 'settings', label: 'Admin Settings', icon: Settings },
   ];
 
