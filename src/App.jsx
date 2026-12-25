@@ -37,6 +37,7 @@ import { Module10Banners } from './views/Module10Banners';
 import { Module11Promotions } from './views/Module11Promotions';
 import { Module12Notifications } from './views/Module12Notifications';
 import { Module13Settings } from './views/Module13Settings';
+import { ModuleWhatsAppOtp } from './views/ModuleWhatsAppOtp';
 import { Module14ServiceAreas } from './views/Module14ServiceAreas';
 import { Module15ScheduleSlots } from './views/Module15ScheduleSlots';
 import { Module17SupportComplaints } from './views/Module17SupportComplaints';
@@ -270,7 +271,8 @@ export default function App() {
   const handleOmniSearch = (query) => {
     if (!query) return;
     const q = query.toLowerCase();
-    if (q.includes('kyc') || q.includes('aadhaar')) setActiveModule('kyc');
+    if (q.includes('whatsapp') || q.includes('otp')) setActiveModule('whatsapp-otp');
+    else if (q.includes('kyc') || q.includes('aadhaar')) setActiveModule('kyc');
     else if (q.includes('worker') || q.includes('partner')) setActiveModule('workers');
     else if (q.includes('customer') || q.includes('user')) setActiveModule('customers');
     else if (q.includes('dispatch') || q.includes('map')) setActiveModule('dispatch');
@@ -509,6 +511,7 @@ export default function App() {
             />
           )}
 
+          {activeModule === 'whatsapp-otp' && <ModuleWhatsAppOtp />}
 
           {activeModule === 'settings' && (
             <Module13Settings
