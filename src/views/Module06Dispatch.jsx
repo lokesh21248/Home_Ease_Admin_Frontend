@@ -8,8 +8,9 @@ import {
 import { StatusBadge } from '../components/StatusBadge';
 import {
   getLiveMap, getDispatchLogs, getFailedDispatchBookings,
-  forceReassignBooking, blockWorker, unblockWorker, getAdminWebSocketUrl
+  forceReassignBooking, blockWorker, unblockWorker, getAdminWebSocketUrl, getAdminToken
 } from '../api/adminApi';
+import { connectAdminDispatchStomp } from '../utils/dispatchWebSocket';
 
 const GOOGLE_MAPS_KEY =
   import.meta.env.VITE_GOOGLE_MAPS_API_KEY ||
@@ -64,7 +65,7 @@ export const Module06Dispatch = ({
   const googleMapInstance = useRef(null);
   const markersRef = useRef([]);
   const polylinesRef = useRef([]);
-  const wsRef = useRef(null);
+  const pollInFlightRef = useRef(false);
 
   // Synchronize initial prop
   useEffect(() => {
@@ -73,8 +74,10 @@ export const Module06Dispatch = ({
     }
   }, [initialLiveMapData]);
 
-  // Periodic Telemetry Poll (every 10s as fail-safe backup to WebSocket)
+  // Periodic Telemetry Poll (every 10s as fail-safe backup to WebSocket, paused while tab is hidden)
   const fetchLiveMapData = async () => {
+    if (pollInFlightRef.current) return;
+    pollInFlightRef.current = true;
     try {
       const data = await getLiveMap();
       if (data) {
@@ -83,52 +86,46 @@ export const Module06Dispatch = ({
       }
     } catch (err) {
       console.warn('Live map telemetry fetch error:', err.message);
+    } finally {
+      pollInFlightRef.current = false;
     }
   };
 
   useEffect(() => {
     fetchLiveMapData();
-    const interval = setInterval(fetchLiveMapData, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // WebSocket / STOMP Connection to Live Location Stream
-  useEffect(() => {
-    const wsUrl = getAdminWebSocketUrl('/ws');
-
-    try {
-      const socket = new WebSocket(wsUrl);
-      wsRef.current = socket;
-
-      socket.onopen = () => {
-        // Send STOMP CONNECT frame
-        socket.send("CONNECT\naccept-version:1.2,1.1,1.0\nheart-beat:10000,10000\n\n\0");
-      };
-
-      socket.onmessage = (event) => {
-        const msg = event.data;
-        if (msg.includes('CONNECTED')) {
-          // Subscribe to live dispatch updates
-          socket.send("SUBSCRIBE\nid:sub-dispatch\ndestination:/topic/dispatch\n\n\0");
-          socket.send("SUBSCRIBE\nid:sub-track\ndestination:/topic/track/*\n\n\0");
-        } else if (msg.includes('/topic/track') || msg.includes('/topic/dispatch')) {
-          fetchLiveMapData();
-        }
-      };
-
-      socket.onerror = () => {
-        // Fallback silently to HTTP polling
-      };
-    } catch (err) {
-      console.warn('WebSocket init exception:', err.message);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchLiveMapData();
+      }
+    }, 10000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        fetchLiveMapData();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
     }
-
     return () => {
-      if (wsRef.current) {
-        try { wsRef.current.close(); } catch { }
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
       }
     };
   }, []);
+
+  // WebSocket / STOMP Connection to Live Dispatch Stream
+  useEffect(
+    () =>
+      connectAdminDispatchStomp({
+        getUrl: getAdminWebSocketUrl,
+        getToken: getAdminToken,
+        subscriptionId: 'sub-dispatch',
+        destination: '/topic/dispatch',
+        onEvent: fetchLiveMapData,
+      }),
+    []
+  );
 
   // Load Google Maps JavaScript API
   useEffect(() => {

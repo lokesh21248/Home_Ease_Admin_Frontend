@@ -14,8 +14,10 @@ import {
   getCandidatesForBooking,
   cancelDispatch,
   forceReassignBooking,
-  getAdminWebSocketUrl
+  getAdminWebSocketUrl,
+  getAdminToken
 } from '../api/adminApi';
+import { connectAdminDispatchStomp } from '../utils/dispatchWebSocket';
 
 const HYDERABAD_CLUSTERS = [
   { pin: '500081', label: 'Hitec City' },
@@ -65,15 +67,17 @@ export const Module06DispatchManagement = ({
   const [inspectWorker, setInspectWorker] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
-  const wsRef = useRef(null);
+  const pollInFlightRef = useRef(false);
 
   const showFeedback = (type, text) => {
     setFeedback({ type, text });
     setTimeout(() => setFeedback(null), 4500);
   };
 
-  // Fetch all dispatch telemetry from backend
+  // Fetch all dispatch telemetry from backend (guarded against overlapping polls)
   const fetchDispatchTelemetry = async () => {
+    if (pollInFlightRef.current) return;
+    pollInFlightRef.current = true;
     setLoadingStreams(true);
     try {
       const [wavesRes, failedRes, logsRes] = await Promise.all([
@@ -88,48 +92,46 @@ export const Module06DispatchManagement = ({
     } catch (err) {
       console.warn('Failed to load dispatch telemetry:', err);
     } finally {
+      pollInFlightRef.current = false;
       setLoadingStreams(false);
     }
   };
 
   useEffect(() => {
     fetchDispatchTelemetry();
-    const interval = setInterval(fetchDispatchTelemetry, 8000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // WebSocket Subscription to live dispatch events
-  useEffect(() => {
-    const wsUrl = getAdminWebSocketUrl('/ws');
-
-    try {
-      const socket = new WebSocket(wsUrl);
-      wsRef.current = socket;
-
-      socket.onopen = () => {
-        socket.send("CONNECT\naccept-version:1.2,1.1,1.0\nheart-beat:10000,10000\n\n\0");
-      };
-
-      socket.onmessage = (event) => {
-        const msg = event.data;
-        if (msg.includes('CONNECTED')) {
-          socket.send("SUBSCRIBE\nid:sub-dispatch-mgmt\ndestination:/topic/dispatch\n\n\0");
-        } else if (msg.includes('/topic/dispatch')) {
-          fetchDispatchTelemetry();
-        }
-      };
-
-      socket.onerror = () => {};
-    } catch (err) {
-      console.warn('WebSocket init exception:', err.message);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchDispatchTelemetry();
+      }
+    }, 8000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        fetchDispatchTelemetry();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
     }
-
     return () => {
-      if (wsRef.current) {
-        try { wsRef.current.close(); } catch {}
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
       }
     };
   }, []);
+
+  // WebSocket Subscription to live dispatch events
+  useEffect(
+    () =>
+      connectAdminDispatchStomp({
+        getUrl: getAdminWebSocketUrl,
+        getToken: getAdminToken,
+        subscriptionId: 'sub-dispatch-mgmt',
+        destination: '/topic/dispatch',
+        onEvent: fetchDispatchTelemetry,
+      }),
+    []
+  );
 
   // When a booking is selected for candidate scoring matrix
   const handleSelectBookingForCandidates = async (b) => {

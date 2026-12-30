@@ -37,8 +37,14 @@ export const getAdminWebSocketUrl = (path = '/ws') => {
     }
   }
   if (typeof window !== 'undefined' && window.location?.host) {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host}${normalizedPath}`;
+    const host = window.location.host.toLowerCase();
+    const isLocalHost = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    if (isLocalHost) {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${protocol}//${window.location.host}${normalizedPath}`;
+    }
+    // Production hosts (e.g. Vercel SPA rewrites without a /ws proxy) connect directly to the TLS gateway.
+    return `${DEFAULT_GATEWAY_URL.replace(/^https:/, 'wss:')}${normalizedPath}`;
   }
   return `${DEFAULT_GATEWAY_URL.replace(/^https:/, 'wss:')}${normalizedPath}`;
 };
@@ -381,7 +387,7 @@ export const adminLogin = async (email, password, remember = false) => {
     cleanEmail = 'admin@homeease.com';
   }
   const cleanPassword = String(password || '').trim();
-  const candidatePaths = ['/admin/auth/login', '/auth/login'];
+  const candidatePaths = ['/admin/auth/login'];
   let lastError = null;
 
   for (const path of candidatePaths) {
@@ -753,13 +759,23 @@ export const getNotifications = () => {
 // Module 11: Bookings & Orders Management
 // ==========================================
 
-// In-memory cache for booking details to prevent overwhelming HTTP connections on frequent sync intervals
+// Bounded short-lived cache for booking details to prevent redundant HTTP chatter within one sync cycle
 const bookingDetailCache = new Map();
+const BOOKING_DETAIL_CACHE_TTL_MS = 15_000;
+
+export const invalidateBookingDetailCache = (bookingId = null) => {
+  if (bookingId) {
+    bookingDetailCache.delete(bookingId);
+  } else {
+    bookingDetailCache.clear();
+  }
+};
 
 export const getBookingById = async (bookingId) => {
   if (!bookingId) return null;
-  if (bookingDetailCache.has(bookingId)) {
-    return bookingDetailCache.get(bookingId);
+  const cached = bookingDetailCache.get(bookingId);
+  if (cached && Date.now() - cached.cachedAt < BOOKING_DETAIL_CACHE_TTL_MS) {
+    return cached.data;
   }
   try {
     const token = getAdminToken();
@@ -776,7 +792,7 @@ export const getBookingById = async (bookingId) => {
     if (res.ok) {
       const data = await res.json();
       if (data && typeof data === 'object') {
-        bookingDetailCache.set(bookingId, data);
+        bookingDetailCache.set(bookingId, { data, cachedAt: Date.now() });
       }
       return data;
     }
@@ -881,16 +897,20 @@ export const getBookings = async (suppliedLiveMap) => {
 };
 
 export const updateBookingStatus = async (bookingId, status) => {
-  return request(`${API_ROOT_URL}/bookings/${encodeURIComponent(bookingId)}/status?status=${encodeURIComponent(status)}`, {
+  const res = await request(`${API_ROOT_URL}/bookings/${encodeURIComponent(bookingId)}/status?status=${encodeURIComponent(status)}`, {
     method: 'PATCH',
   });
+  invalidateBookingDetailCache(bookingId);
+  return res;
 };
 
 export const assignBookingWorker = async (bookingId, workerId) => {
-  return request(`/bookings/${bookingId}/assign`, {
+  const res = await request(`/bookings/${bookingId}/assign`, {
     method: 'PATCH',
     body: JSON.stringify({ workerId }),
   });
+  invalidateBookingDetailCache(bookingId);
+  return res;
 };
 
 // Health Check Utility
@@ -1173,11 +1193,14 @@ export const toggleOpsZone = (zoneId, active) =>
 export const updateOpsZoneConfig = (zoneId, config) =>
   request(`/ops/zones/${zoneId}/config`, { method: 'PUT', body: JSON.stringify(config) });
 
-export const forceReassignBooking = (bookingId, workerId, reason = 'Admin manual override', adminUserId = null) =>
-  request(`/ops/bookings/${bookingId}/force-reassign`, {
+export const forceReassignBooking = async (bookingId, workerId, reason = 'Admin manual override', adminUserId = null) => {
+  const res = await request(`/ops/bookings/${bookingId}/force-reassign`, {
     method: 'POST',
     body: JSON.stringify({ workerId, reason, adminUserId: adminUserId || getAdminUserId() }),
   });
+  invalidateBookingDetailCache(bookingId);
+  return res;
+};
 
 export const getOpsDisputes = (status = null) =>
   request(`/ops/disputes${status ? `?status=${status}` : ''}`);
@@ -1230,17 +1253,23 @@ export const updateWorkingHours = (hoursList, serviceId = null) => {
   });
 };
 
-export const rescheduleCalendarBooking = (bookingId, newScheduledAt, reason = 'Admin reschedule', workerId = null) =>
-  request(`/calendar/bookings/${bookingId}/reschedule`, {
+export const rescheduleCalendarBooking = async (bookingId, newScheduledAt, reason = 'Admin reschedule', workerId = null) => {
+  const res = await request(`/calendar/bookings/${bookingId}/reschedule`, {
     method: 'PUT',
     body: JSON.stringify({ newScheduledAt, reason, workerId }),
   });
+  invalidateBookingDetailCache(bookingId);
+  return res;
+};
 
-export const assignCalendarWorker = (bookingId, workerId, reason = 'Admin worker assignment') =>
-  request(`/calendar/bookings/${bookingId}/assign-worker`, {
+export const assignCalendarWorker = async (bookingId, workerId, reason = 'Admin worker assignment') => {
+  const res = await request(`/calendar/bookings/${bookingId}/assign-worker`, {
     method: 'PUT',
     body: JSON.stringify({ workerId, reason }),
   });
+  invalidateBookingDetailCache(bookingId);
+  return res;
+};
 
 export const copyWorkingHours = (sourceDay, targetDays, serviceId = null) =>
   request('/calendar/working-hours/copy', {
