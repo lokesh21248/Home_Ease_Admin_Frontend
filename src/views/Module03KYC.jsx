@@ -5,7 +5,7 @@ import {
   ExternalLink, ZoomIn, Copy, CreditCard, FileBadge, ImageOff, Phone, Mail, MapPin
 } from 'lucide-react';
 import { StatusBadge } from '../components/StatusBadge';
-import { verifyWorkerKYC, blockWorker } from '../api/adminApi';
+import { verifyWorkerKYC, rejectWorkerKYC } from '../api/adminApi';
 
 export const Module03KYC = ({ workers = [], setWorkers, onRefresh }) => {
   const [filterTab, setFilterTab] = useState('Pending'); // All | Pending | Approved | Blocked
@@ -96,15 +96,15 @@ export const Module03KYC = ({ workers = [], setWorkers, onRefresh }) => {
     }
   };
 
-  const handleReject = async (id) => {
+  const handleReject = async (id, reason = 'KYC verification rejected by admin') => {
     setIsProcessing(true);
     try {
-      await blockWorker(id, 24);
-      setWorkers(prev => prev.map(w => (w.workerId === id || w.id === id) ? { ...w, isBlocked: true } : w));
+      await rejectWorkerKYC(id, reason);
+      setWorkers(prev => prev.map(w => (w.workerId === id || w.id === id) ? { ...w, isVerified: false, kycStatus: 'REJECTED' } : w));
       if (selectedAudit && (selectedAudit.id === id || selectedAudit.workerId === id)) {
-        setSelectedAudit(prev => ({ ...prev, status: 'Blocked', isBlocked: true }));
+        setSelectedAudit(prev => ({ ...prev, status: 'Rejected', isVerified: false, kycStatus: 'REJECTED' }));
       }
-      setActionAlert({ type: 'success', text: 'Worker compliance rejected & suspended for 24h.' });
+      setActionAlert({ type: 'success', text: 'Worker KYC rejected.' });
       if (onRefresh) onRefresh();
     } catch (err) {
       console.error('Failed to reject worker KYC:', err);

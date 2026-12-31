@@ -172,9 +172,9 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
   useEffect(() => {
     if (!wizardOpen) return;
     if (!selectedStateId && !selectedCityId) {
-      getPincodes({ active: true })
+      getPincodes({ active: true, size: 500 })
         .then((res) => {
-          const list = Array.isArray(res) ? res : (res?.pincodes || res?.data || []);
+          const list = Array.isArray(res) ? res : (res?.content || res?.pincodes || res?.data || []);
           setAreaPincodes(list);
         })
         .catch(() => setAreaPincodes([]));
@@ -183,9 +183,10 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
     getPincodes({
       ...(selectedStateId ? { stateId: selectedStateId } : {}),
       ...(selectedCityId ? { cityId: selectedCityId } : {}),
+      size: 500,
     })
       .then((res) => {
-        const list = Array.isArray(res) ? res : (res?.pincodes || res?.data || []);
+        const list = Array.isArray(res) ? res : (res?.content || res?.pincodes || res?.data || []);
         setAreaPincodes(list);
       })
       .catch(() => setAreaPincodes([]));
@@ -1545,7 +1546,7 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                               .map((req) => (
                                 <div key={req.workerId} className="flex items-center justify-between text-xs bg-white px-3 py-2 border border-amber-200 rounded">
                                   <div>
-                                    <span className="font-semibold text-slate-900">{req.fullName}</span>
+                                    <span className="font-semibold text-slate-900">{req.workerName || req.fullName || 'Partner'}</span>
                                     {req.workingPincodes && <span className="text-slate-500 ml-2">Pins: {req.workingPincodes}</span>}
                                   </div>
                                   <div className="flex gap-1.5">
@@ -1585,9 +1586,9 @@ export const Module07Services = ({ services: initialServices = [], workers: prop
                               }`}
                             >
                               <div className="min-w-0">
-                                <div className="font-semibold text-slate-900 truncate">{w.fullName || w.name || 'Partner'}</div>
+                                <div className="font-semibold text-slate-900 truncate">{w.fullName || w.user?.fullName || w.name || 'Partner'}</div>
                                 <div className="text-[11px] text-slate-500 truncate">
-                                  {w.kycStatus || 'VERIFIED'} {w.workingPincodes ? `· ${w.workingPincodes}` : ''}
+                                  {w.kycStatus || (w.isVerified ? 'VERIFIED' : 'PENDING')} {w.workingPincodes ? `· ${w.workingPincodes}` : '· No PINs'}
                                 </div>
                               </div>
                               <input
