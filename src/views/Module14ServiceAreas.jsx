@@ -213,14 +213,11 @@ export const Module14ServiceAreas = ({ onRefresh }) => {
     try {
       const res = await getOpsZones();
       const list = Array.isArray(res) ? res : (res?.data || []);
-      if (list.length > 0) {
-        setZones(list);
-      } else {
-        setZones(DEFAULT_HYDERABAD_ZONES);
-      }
+      setZones(list);
     } catch (err) {
-      console.warn('Failed to load ops zones, using default Hyderabad dispatch zones:', err);
-      setZones(DEFAULT_HYDERABAD_ZONES);
+      console.warn('Failed to load ops zones:', err);
+      setZones([]);
+      setError(`Failed to load dispatch zones: ${err?.message || 'Server error'}`);
     } finally {
       setLoadingZones(false);
     }
@@ -232,36 +229,30 @@ export const Module14ServiceAreas = ({ onRefresh }) => {
       await toggleOpsZone(zoneId, nextActive);
       setNotice(`Zone serviceability toggled to ${nextActive ? 'ACTIVE' : 'INACTIVE'}`);
       loadZones();
+      if (onRefresh) onRefresh();
     } catch (err) {
-      console.warn('Backend zone toggle note:', err.message);
-      // Optimistic local fallback
-      setZones(prev => prev.map(z => (z.zoneId === zoneId || z.id === zoneId || z.configId === zoneId)
-        ? { ...z, isActive: nextActive, isZoneActive: nextActive }
-        : z
-      ));
-      setNotice(`Zone serviceability updated to ${nextActive ? 'ACTIVE' : 'INACTIVE'}`);
+      console.warn('Backend zone toggle failed:', err?.message);
+      setError(`Failed to toggle zone status: ${err?.message || 'Server error'}`);
     }
-    if (onRefresh) onRefresh();
   };
 
   const handleSaveZoneConfig = async (e) => {
     e.preventDefault();
     if (!editingZone) return;
     try {
-      await updateOpsZoneConfig(editingZone.id || editingZone.configId, zoneForm);
-      setNotice(`Zone ${editingZone.zoneName || 'configuration'} updated on database!`);
+      const payload = { ...zoneForm };
+      if (payload.idleTimeWeight !== undefined && payload.fairnessWeight === undefined) {
+        payload.fairnessWeight = payload.idleTimeWeight;
+      }
+      await updateOpsZoneConfig(editingZone.configId || editingZone.id, payload);
+      setNotice(`Zone ${editingZone.serviceName || editingZone.zoneName || 'configuration'} updated.`);
       setEditingZone(null);
       loadZones();
+      if (onRefresh) onRefresh();
     } catch (err) {
-      console.warn('Backend update zone note:', err.message);
-      setZones(prev => prev.map(z => (z.id === editingZone.id || z.configId === editingZone.configId)
-        ? { ...z, ...zoneForm }
-        : z
-      ));
-      setNotice(`Zone ${editingZone.zoneName || 'configuration'} updated successfully!`);
-      setEditingZone(null);
+      console.warn('Backend update zone failed:', err?.message);
+      setError(`Failed to update zone configuration: ${err?.message || 'Server error'}`);
     }
-    if (onRefresh) onRefresh();
   };
 
   const loadDirectory = useCallback(async () => {
@@ -1137,6 +1128,7 @@ export const Module14ServiceAreas = ({ onRefresh }) => {
                     <th className="px-5 py-3">PIN Code</th>
                     <th className="px-5 py-3">Area / Locality</th>
                     <th className="px-5 py-3">City & State</th>
+                    <th className="px-5 py-3">Worker Coverage</th>
                   </>
                 )}
                 <th className="px-5 py-3">Service Availability</th>
@@ -1146,14 +1138,14 @@ export const Module14ServiceAreas = ({ onRefresh }) => {
             <tbody className="divide-y divide-slate-100 text-sm">
               {isLoading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="px-5 py-16 text-center text-sm text-slate-400">
+                  <td colSpan={activeTab === 'pincodes' ? 6 : 5} className="px-5 py-16 text-center text-sm text-slate-400">
                     <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-blue-600" />
                     Loading service area data…
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="px-5 py-16 text-center text-sm text-slate-400">
+                  <td colSpan={activeTab === 'pincodes' ? 6 : 5} className="px-5 py-16 text-center text-sm text-slate-400">
                     <MapPin className="mx-auto mb-2 h-8 w-8 text-slate-300" />
                     <p className="font-semibold text-slate-600">No {activeTab} found</p>
                     <p className="text-xs text-slate-400 mt-0.5">Try adjusting your search or active filters.</p>
@@ -1190,9 +1182,19 @@ export const Module14ServiceAreas = ({ onRefresh }) => {
                               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
                                 <Hash className="h-3.5 w-3.5" />
                               </span>
-                              <span className="font-mono text-sm font-black tracking-wider text-slate-900">
-                                {row.pincode}
-                              </span>
+                              <div>
+                                <span className="font-mono text-sm font-black tracking-wider text-slate-900">
+                                  {row.pincode}
+                                </span>
+                                {Number(row.siblingLocalityCount) > 1 && (
+                                  <span
+                                    className="block text-[10px] font-semibold text-blue-600"
+                                    title="Multiple locality records share this PIN code; serviceability is active if ANY record for this PIN is active."
+                                  >
+                                    {row.siblingLocalityCount} locality rows
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </td>
                           <td className="px-5 py-4">
@@ -1210,6 +1212,16 @@ export const Module14ServiceAreas = ({ onRefresh }) => {
                                   {row.stateName}
                                 </span>
                               )}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="flex flex-col gap-0.5 text-xs">
+                              <span className="font-bold text-slate-800">
+                                {Number(row.workerCount ?? 0)} verified
+                              </span>
+                              <span className={`text-[11px] font-semibold ${Number(row.activeWorkerCount ?? 0) > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                {Number(row.activeWorkerCount ?? 0)} online
+                              </span>
                             </div>
                           </td>
                         </>
@@ -1473,6 +1485,13 @@ export const Module14ServiceAreas = ({ onRefresh }) => {
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {error && (
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                <span className="font-medium">{error}</span>
+              </div>
+            )}
 
             {/* State Form */}
             {editor.type === 'state' && (

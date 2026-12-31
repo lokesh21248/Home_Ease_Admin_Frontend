@@ -1117,12 +1117,11 @@ export const lookupPincodeLocation = async (pincode) => {
       return resolved;
     }
   } catch {
-    // Graceful fallback when network fails or postal API is unreachable
+    // Do not permanently cache transient network/API lookup failures
+    return { found: false, city: '', state: '', localities: [] };
   }
 
-  const emptyResult = { found: false, city: '', state: '', localities: [] };
-  pincodeLocationCache.set(pincode, emptyResult);
-  return emptyResult;
+  return { found: false, city: '', state: '', localities: [] };
 };
 
 // ==========================================
@@ -1168,15 +1167,16 @@ export const cancelDispatch = (bookingId, reason = 'Cancelled by ops admin') =>
 export const getOpsZones = () => request('/ops/zones');
 
 export const toggleOpsZone = (zoneId, active) =>
-  request(`/ops/zones/${zoneId}/toggle${typeof active === 'boolean' ? `?active=${active}` : ''}`, { method: 'POST' });
+  request(`/ops/zones/${zoneId}/toggle?active=${Boolean(active)}`, { method: 'POST' });
 
 export const updateOpsZoneConfig = (zoneId, config) =>
   request(`/ops/zones/${zoneId}/config`, { method: 'PUT', body: JSON.stringify(config) });
 
-export const forceReassignBooking = (bookingId, workerId, reason = 'Admin manual override', adminUserId = null) =>
+export const forceReassignBooking = (bookingId, targetWorkerId, reason = 'Admin manual override', adminUserId = null) =>
   request(`/ops/bookings/${bookingId}/force-reassign`, {
     method: 'POST',
-    body: JSON.stringify({ workerId, reason, adminUserId: adminUserId || getAdminUserId() }),
+    headers: { 'X-Admin-Id': adminUserId || getAdminUserId() || '' },
+    body: JSON.stringify({ targetWorkerId, reason }),
   });
 
 export const getOpsDisputes = (status = null) =>

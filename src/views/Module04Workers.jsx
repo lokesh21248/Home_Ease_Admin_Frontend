@@ -12,6 +12,7 @@ import {
   unblockWorker, 
   verifyWorkerKYC, 
   rejectWorkerKYC,
+  updateWorkerQualifications,
   uploadWorkerProfile, 
   uploadWorkerPan, 
   uploadWorkerAadhaar,
@@ -29,6 +30,9 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
 
   // Multi-selection state
   const [selectedIds, setSelectedIds] = useState([]);
+  const [editingPincodesInput, setEditingPincodesInput] = useState('');
+  const [savingPincodes, setSavingPincodes] = useState(false);
+  const [pincodeSaveFeedback, setPincodeSaveFeedback] = useState(null);
 
   // Modals & Drawers state
   const [activeWorkerModal, setActiveWorkerModal] = useState(null); // 'review-kyc' | 'discipline' | 'profile' | 'add-worker' | 'broadcast' | 'reject-kyc'
@@ -97,11 +101,11 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
         ? new Date(createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) 
         : 'Registered';
 
-      // Parse operating pincodes
+      // Parse operating pincodes strictly (never fabricate fake fallback Hyderabad pincodes)
       const rawPincodes = w.workingPincodes || '';
       const pincodesList = rawPincodes
-        ? rawPincodes.split(/[,|\s]+/).map(p => p.trim()).filter(Boolean)
-        : ['500081', '500032']; // Default core Hyderabad cluster if unconfigured
+        ? String(rawPincodes).split(/[,;|\s\[\]"']+/).map(p => p.trim()).filter(p => /^\d{6}$/.test(p))
+        : [];
 
       // Parse skills / qualifications
       const rawSkills = w.skills || w.category || '';
@@ -1069,6 +1073,8 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
                         <button
                           onClick={() => {
                             setModalTargetWorker(w);
+                            setEditingPincodesInput((w.pincodesList || []).join(', '));
+                            setPincodeSaveFeedback(null);
                             setActiveWorkerModal('profile');
                           }}
                           className="px-2 py-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer"
@@ -1738,15 +1744,77 @@ export const Module04Workers = ({ workers = [], setWorkers, onRefresh }) => {
                     </div>
 
                     <div>
-                      <div className="text-[10px] text-slate-400 font-semibold uppercase">Operating Hyderabad Pincodes</div>
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">Approved Working PIN Codes</div>
                       <div className="flex flex-wrap gap-1.5 mt-1">
-                        {modalTargetWorker.pincodesList.map((pin, i) => (
-                          <span key={i} className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-white text-slate-700 border border-slate-200 shadow-2xs flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-slate-400" />
-                            PIN {pin}
-                          </span>
-                        ))}
+                        {modalTargetWorker.pincodesList.length > 0 ? (
+                          modalTargetWorker.pincodesList.map((pin, i) => (
+                            <span key={i} className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-white text-slate-700 border border-slate-200 shadow-2xs flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-slate-400" />
+                              PIN {pin}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs italic text-amber-700">No working PIN codes configured</span>
+                        )}
                       </div>
+                      <div className="flex items-center gap-2 mt-2">
+                        <input
+                          type="text"
+                          value={editingPincodesInput}
+                          onChange={(e) => {
+                            setEditingPincodesInput(e.target.value);
+                            setPincodeSaveFeedback(null);
+                          }}
+                          placeholder="e.g. 500078, 500072"
+                          className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg outline-none focus:border-blue-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingPincodes}
+                          onClick={async () => {
+                            const tokens = editingPincodesInput
+                              .split(/[,;|\s]+/)
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+                            const invalid = tokens.find((t) => !/^\d{6}$/.test(t));
+                            if (invalid) {
+                              setPincodeSaveFeedback({ type: 'error', text: `Invalid PIN "${invalid}" (must be 6 digits).` });
+                              return;
+                            }
+                            const unique = new Set(tokens);
+                            if (unique.size !== tokens.length) {
+                              setPincodeSaveFeedback({ type: 'error', text: 'Duplicate PIN codes are not allowed.' });
+                              return;
+                            }
+                            setSavingPincodes(true);
+                            setPincodeSaveFeedback(null);
+                            try {
+                              const formatted = tokens.join(', ');
+                              await updateWorkerQualifications(modalTargetWorker.workerId || modalTargetWorker.id, formatted);
+                              setPincodeSaveFeedback({ type: 'success', text: 'Working PIN codes saved.' });
+                              setModalTargetWorker((prev) => prev ? { ...prev, workingPincodes: formatted, pincodesList: tokens } : prev);
+                              setWorkers((prev) => prev.map((w) =>
+                                (w.workerId || w.id) === (modalTargetWorker.workerId || modalTargetWorker.id)
+                                  ? { ...w, workingPincodes: formatted }
+                                  : w
+                              ));
+                              if (onRefresh) onRefresh();
+                            } catch (err) {
+                              setPincodeSaveFeedback({ type: 'error', text: err?.message || 'Failed to save working PIN codes.' });
+                            } finally {
+                              setSavingPincodes(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 text-xs font-bold bg-[#1D68F2] hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 cursor-pointer"
+                        >
+                          {savingPincodes ? 'Saving…' : 'Save PINs'}
+                        </button>
+                      </div>
+                      {pincodeSaveFeedback && (
+                        <div className={`text-[11px] mt-1 font-semibold ${pincodeSaveFeedback.type === 'error' ? 'text-rose-600' : 'text-emerald-600'}`}>
+                          {pincodeSaveFeedback.text}
+                        </div>
+                      )}
                     </div>
 
                     <div>

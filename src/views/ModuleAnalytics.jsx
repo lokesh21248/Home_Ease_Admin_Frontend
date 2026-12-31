@@ -641,7 +641,7 @@ export const ModuleAnalytics = ({
 
               {onNavigateModule && (
                 <button
-                  onClick={() => onNavigateModule('zones')}
+                  onClick={() => onNavigateModule('service-areas')}
                   className="text-xs font-bold text-[#1D68F2] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   Manage Zones <ArrowUpRight className="w-3.5 h-3.5" />

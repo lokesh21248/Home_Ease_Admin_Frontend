@@ -67,7 +67,13 @@ export const Module02Dashboard = ({
   const activeWorkersList = useMemo(() => {
     if (!workers || workers.length === 0) return [];
     return workers.filter(w => {
-      const isApproved = w.approvalStatus === 'APPROVED' || w.kycStatus === 'APPROVED' || w.status === 'APPROVED' || w.status === 'ACTIVE';
+      const isApproved =
+        w.approvalStatus === 'APPROVED' ||
+        w.kycStatus === 'APPROVED' ||
+        w.kycStatus === 'VERIFIED' ||
+        w.status === 'APPROVED' ||
+        w.status === 'ACTIVE' ||
+        w.isVerified === true;
       return w.isActive !== false && isApproved;
     });
   }, [workers]);
