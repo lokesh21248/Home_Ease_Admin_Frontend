@@ -811,25 +811,13 @@ export const Module02Bookings = ({
                 </div>
                 <div className="relative">
                   <div className="w-2.5 h-2.5 rounded-full bg-blue-600 absolute -left-[21px] top-1"></div>
-                  <div className="font-bold text-slate-900">
-                    {selectedBooking.bookingType === 'SCHEDULED'
-                      ? 'Scheduled Slot & PIN-Code Validation'
-                      : 'Geospatial Candidate Scoring'}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
-                    {selectedBooking.bookingType === 'SCHEDULED'
-                      ? 'Matched against partner date/slot availability (no live GPS tracking)'
-                      : 'Redis GEO matching within radius'}
-                  </div>
+                  <div className="font-bold text-slate-900">Geospatial Candidate Scoring</div>
+                  <div className="text-[10px] text-slate-400">Redis GEO matching within radius</div>
                 </div>
                 <div className="relative">
                   <div className={`w-2.5 h-2.5 rounded-full absolute -left-[21px] top-1 ${selectedBooking.assignedWorkerName ? 'bg-blue-600' : 'bg-slate-300'}`}></div>
-                  <div className="font-bold text-slate-900">
-                    {selectedBooking.bookingType === 'SCHEDULED'
-                      ? 'Partner Assigned for Appointment'
-                      : 'Partner Acceptance & Transit'}
-                  </div>
-                  <div className="text-[10px] text-slate-400">{selectedBooking.assignedWorkerName ? `Assigned to ${selectedBooking.assignedWorkerName}` : 'Awaiting worker'}</div>
+                  <div className="font-bold text-slate-900">Partner Acceptance & Transit</div>
+                  <div className="text-[10px] text-slate-400">{selectedBooking.assignedWorkerName ? `Accepted by ${selectedBooking.assignedWorkerName}` : 'Awaiting worker'}</div>
                 </div>
                 <div className="relative">
                   <div className={`w-2.5 h-2.5 rounded-full absolute -left-[21px] top-1 ${selectedBooking.status === 'COMPLETED' ? 'bg-emerald-600' : 'bg-slate-300'}`}></div>

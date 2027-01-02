@@ -387,9 +387,8 @@ export const Module06Dispatch = ({
 
       markersRef.current.push(marker);
 
-      // 3. Render Polyline if Worker is Assigned (INSTANT bookings only — scheduled bookings do not use live GPS transit)
-      const bType = (b.bookingType || b.type || '').toUpperCase();
-      if (b.assignedWorkerId && bType !== 'SCHEDULED') {
+      // 3. Render Polyline if Worker is Assigned
+      if (b.assignedWorkerId) {
         const assignedWorker = activeWorkers.find(w => w.workerId === b.assignedWorkerId);
         if (assignedWorker && assignedWorker.currentLat && assignedWorker.currentLng) {
           const workerPos = {
